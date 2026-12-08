@@ -16,7 +16,8 @@ COPY alembic.ini .
 COPY alembic ./alembic
 COPY app ./app
 
-RUN mkdir -p /data/uploads
+# Hosts like Hugging Face run the container as a non-root user: keep the data dir writable.
+RUN mkdir -p /data/uploads && chmod -R 777 /data
 EXPOSE 8000
 
 # 1) migrate + seed demo data the first time only, 2) start the web server ($PORT is set by Render)
