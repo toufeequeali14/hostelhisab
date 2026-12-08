@@ -21,6 +21,8 @@
   {{ tile("/mess", "food", "Mess menu", "Weekly menu", "bg-amber-50 text-amber-700") }}
   {{ tile("/notices", "bell", "Notices & rules", "Post to students · hostel rules", "bg-sky-50 text-sky-700") }}
   {% if user.role.value == 'owner' %}{{ tile("/owner/audit", "log", "Audit log", "Every change, who did it and when", "bg-slate-100 text-slate-700") }}{% endif %}
+  {% if user.role.value == 'owner' %}{{ tile("/owner/managers", "users", "Managers", "Add, move or block a manager", "bg-sky-50 text-sky-700") }}
+  {{ tile("/owner/settings", "settings", "Settings", "Your JazzCash / Easypaisa / bank, approval limit, deposit", "bg-slate-100 text-slate-700") }}{% endif %}
 </div>
 
 {% if user.role.value == 'owner' %}

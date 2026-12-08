@@ -6,7 +6,7 @@ from starlette.middleware.sessions import SessionMiddleware
 import app.audit_guard  # noqa: F401  (registers append-only triggers on create_all)
 from app.auth import Forbidden, NotAuthenticated
 from app.config import BASE_DIR, get_settings
-from app.routers import auth, files, mess, money, notices, ops, owner, reports, staff, student
+from app.routers import admin, auth, files, mess, money, notices, ops, owner, reports, staff, student
 from app.templating import render
 
 settings = get_settings()
@@ -57,6 +57,7 @@ def healthz():
 
 app.include_router(auth.router)
 app.include_router(owner.router)
+app.include_router(admin.router)
 app.include_router(staff.router)
 app.include_router(student.router)
 app.include_router(money.router)

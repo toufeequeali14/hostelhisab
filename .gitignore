@@ -17,3 +17,7 @@ __pycache__/
 .vscode/
 *.db-wal
 *.db-shm
+
+# local screenshots / exported guide
+img*.png
+guide.pdf

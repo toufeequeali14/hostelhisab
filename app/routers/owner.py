@@ -225,7 +225,7 @@ def approvals_decide(kind: str, obj_id: int, request: Request, decision: str = F
 ACTION_LABELS = {
     "create": "Created", "update": "Changed", "approve": "Approved", "reject": "Rejected",
     "request_edit": "Asked to edit", "soft_delete": "Voided", "login": "Logged in", "resolve": "Resolved",
-    "checkout": "Checked out", "generate_invoices": "Generated invoices",
+    "checkout": "Checked out", "generate_invoices": "Generated invoices", "reset_password": "Reset password",
 }
 
 

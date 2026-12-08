@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Settings · {{ app_name }}{% endblock %}
+{% block back %}{% with href="/more" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Settings{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ org.name }}</div>{% endblock %}
+
+{% block content %}
+<form method="post" class="space-y-4">
+  {{ ui.section("Your accounts for online fees") }}
+  <p class="-mt-1 px-1 text-xs text-slate-500">Students see these on <b>Pay now</b> and send money straight to you. Leave a number blank to hide that option.</p>
+  {% for m, label, ph in [("jazzcash", "JazzCash", "0300-1234567"), ("easypaisa", "Easypaisa", "0345-1234567"), ("bank", "Bank account (bank name + IBAN)", "Meezan Bank PK00MEZN...")] %}
+  <div class="space-y-3 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <div class="text-xs font-bold uppercase tracking-wide text-slate-500">{{ label }}</div>
+    {{ ui.field("Account title (name)", m ~ "_title", value=accts.get(m, {}).get("title", ""), placeholder=org.name) }}
+    {{ ui.field("Number", m ~ "_number", value=accts.get(m, {}).get("number", ""), placeholder=ph) }}
+  </div>
+  {% endfor %}
+
+  {{ ui.section("Rules") }}
+  <div class="space-y-3 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Approval limit (Rs)</span>
+      <input name="approval_limit" type="number" inputmode="numeric" min="0" value="{{ limit }}" class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base">
+      <span class="mt-1 block text-xs text-slate-500">Expenses and repairs above this wait for your approval.</span></label>
+    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Security deposit for new students (Rs)</span>
+      <input name="security_deposit" type="number" inputmode="numeric" min="0" value="{{ deposit }}" class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base">
+      <span class="mt-1 block text-xs text-slate-500">Existing students keep the deposit they joined with.</span></label>
+  </div>
+
+  <button class="w-full rounded-xl bg-brand-700 py-4 text-lg font-bold text-white shadow active:bg-brand-800">Save settings</button>
+  <p class="text-center text-xs text-slate-500">Every change is saved in the audit log.</p>
+</form>
+{% endblock %}
