@@ -1,0 +1,129 @@
+{# Shared UI macros. Import with: {% import "_ui.html" as ui %} #}
+
+{% macro icon(name, cls="h-5 w-5") -%}
+<svg class="{{ cls }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if name == "home" -%}<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>
+{%- elif name == "check" -%}<path d="M20 6 9 17l-5-5"/>
+{%- elif name == "inbox" -%}<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/>
+{%- elif name == "alert" -%}<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>
+{%- elif name == "log" -%}<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+{%- elif name == "users" -%}<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>
+{%- elif name == "wallet" -%}<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3h-4a2 2 0 0 0 0 4h4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/>
+{%- elif name == "clock" -%}<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+{%- elif name == "bed" -%}<path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"/>
+{%- elif name == "shield" -%}<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+{%- elif name == "plus" -%}<path d="M12 5v14M5 12h14"/>
+{%- elif name == "chevron" -%}<path d="m9 18 6-6-6-6"/>
+{%- elif name == "back" -%}<path d="m15 18-6-6 6-6"/>
+{%- elif name == "search" -%}<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+{%- elif name == "whatsapp" -%}<path d="M3 21l1.7-5A9 9 0 1 1 8 19.3z"/><path d="M9 10c0 3 2 5 5 5l1.5-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z"/>
+{%- elif name == "receipt" -%}<path d="M4 2v20l3-2 3 2 2-2 2 2 3-2 3 2V2l-3 2-3-2-2 2-2-2-3 2z"/><path d="M8 8h8M8 12h8M8 16h5"/>
+{%- elif name == "wrench" -%}<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>
+{%- elif name == "logout" -%}<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+{%- elif name == "edit" -%}<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>
+{%- elif name == "phone" -%}<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>
+{%- elif name == "food" -%}<path d="M3 11h18a8 8 0 0 1-8 8h-2a8 8 0 0 1-8-8zM7 4c0 1.5 1 1.5 1 3M11 3c0 1.5 1 1.5 1 3M15 4c0 1.5 1 1.5 1 3"/>
+{%- elif name == "grid" -%}<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+{%- elif name == "building" -%}<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4"/>
+{%- elif name == "bell" -%}<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>
+{%- endif -%}
+</svg>
+{%- endmacro %}
+
+{% macro stat(label, value, sub="", tone="slate", href=None, icon_name=None) -%}
+{% set tones = {
+  "slate": "bg-slate-100 text-slate-600", "brand": "bg-brand-50 text-brand-700",
+  "red": "bg-red-50 text-red-600", "amber": "bg-amber-50 text-amber-700", "sky": "bg-sky-50 text-sky-700"} %}
+<{{ ('a href="' ~ href ~ '"') | safe if href else 'div' }} class="block rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5 {{ 'active:scale-[.98] transition' if href }}">
+  <div class="flex items-center gap-2">
+    {% if icon_name %}<span class="grid h-8 w-8 place-items-center rounded-xl {{ tones[tone] }}">{{ icon(icon_name, "h-4 w-4") }}</span>{% endif %}
+    <span class="text-[13px] font-medium text-slate-500">{{ label }}</span>
+  </div>
+  <div class="mt-2 text-[26px] font-bold leading-none tracking-tight tabular-nums text-slate-900">{{ value }}</div>
+  {% if sub %}<div class="mt-1.5 text-xs text-slate-500">{{ sub }}</div>{% endif %}
+</{{ 'a' if href else 'div' }}>
+{%- endmacro %}
+
+{% macro badge(status) -%}
+{% set map = {
+  "paid": ("Paid", "bg-emerald-50 text-emerald-700 ring-emerald-600/20"),
+  "partial": ("Partial", "bg-amber-50 text-amber-800 ring-amber-600/20"),
+  "unpaid": ("Unpaid", "bg-red-50 text-red-700 ring-red-600/20"),
+  "open": ("Open", "bg-red-50 text-red-700 ring-red-600/20"),
+  "resolved": ("Resolved", "bg-emerald-50 text-emerald-700 ring-emerald-600/20"),
+  "rejected": ("Rejected", "bg-slate-100 text-slate-600 ring-slate-500/20"),
+  "pending": ("Pending", "bg-amber-50 text-amber-800 ring-amber-600/20"),
+  "approved": ("Approved", "bg-emerald-50 text-emerald-700 ring-emerald-600/20"),
+  "auto_approved": ("Auto-approved", "bg-slate-100 text-slate-600 ring-slate-500/20"),
+  "active": ("Active", "bg-emerald-50 text-emerald-700 ring-emerald-600/20"),
+  "checked_out": ("Checked out", "bg-slate-100 text-slate-600 ring-slate-500/20"),
+  "collected": ("Collected", "bg-emerald-50 text-emerald-700 ring-emerald-600/20"),
+} %}
+{% set label, cls = map.get(status, (status, "bg-slate-100 text-slate-600 ring-slate-500/20")) %}
+<span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset {{ cls }}">
+  {%- if status in ("paid", "resolved", "approved", "collected") %}{{ icon("check", "h-3 w-3") }}{% elif status in ("unpaid", "open") %}{{ icon("alert", "h-3 w-3") }}{% elif status in ("partial", "pending") %}{{ icon("clock", "h-3 w-3") }}{% endif -%}
+  {{ label }}</span>
+{%- endmacro %}
+
+{% macro method_chip(method) -%}
+{% set m = method.value if method.value is defined else method %}
+<span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">{{ {"jazzcash": "JazzCash", "easypaisa": "Easypaisa", "bank": "Bank", "cash": "Cash"}.get(m, m) }}</span>
+{%- endmacro %}
+
+{% macro progress(pct, cls="bg-brand-600", track="bg-slate-100", h="h-2") -%}
+<div class="{{ h }} w-full overflow-hidden rounded-full {{ track }}" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100">
+  <div class="{{ h }} rounded-full {{ cls }}" style="width: {{ [pct, 100] | min }}%"></div>
+</div>
+{%- endmacro %}
+
+{% macro section(title, href=None, link="See all") -%}
+<div class="mb-2.5 mt-7 flex items-end justify-between">
+  <h2 class="text-[15px] font-bold text-slate-900">{{ title }}</h2>
+  {% if href %}<a href="{{ href }}" class="text-sm font-semibold text-brand-700">{{ link }}</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro empty(text) -%}
+<div class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-6 text-center text-sm text-slate-500">{{ text }}</div>
+{%- endmacro %}
+
+{% macro wa_button(href, label="Send on WhatsApp", cls="") -%}
+<a href="{{ href }}" target="_blank" rel="noopener"
+   class="flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3.5 text-base font-bold text-white shadow-sm active:brightness-95 {{ cls }}">
+  {{ icon("whatsapp", "h-5 w-5") }} {{ label }}</a>
+{%- endmacro %}
+
+{% macro field(label, name, type="text", value="", required=False, placeholder="", attrs="") -%}
+<label class="block">
+  <span class="mb-1 block text-sm font-semibold text-slate-700">{{ label }}{% if required %} <span class="text-red-500">*</span>{% endif %}</span>
+  <input name="{{ name }}" type="{{ type }}" value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}" {{ 'required' if required }} {{ attrs | safe }}
+         class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100">
+</label>
+{%- endmacro %}
+
+{# Owner's hostel picker. extra = other query params, e.g. "&month=2026-12". Hidden when there's only 1 hostel. #}
+{% macro hostel_chips(hostels, selected, path, extra="") -%}
+{% if hostels | length > 1 %}
+{% set on = "bg-brand-700 text-white ring-brand-700" %}{% set off = "bg-white text-slate-600 ring-slate-200" %}
+<div class="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 py-0.5">
+  <a href="{{ path }}?h=all{{ extra }}" class="flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 {{ on if selected is none else off }}">{{ icon("building", "h-4 w-4") }} All hostels</a>
+  {% for h in hostels %}
+  <a href="{{ path }}?h={{ h.id }}{{ extra }}" class="shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 {{ on if selected == h.id else off }}">{{ h.name | hshort }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{# Filter tabs: items = [(value, label, count, tone)] #}
+{% macro filter_tabs(items, current, path, extra="") -%}
+{% set tones = {"red": "bg-red-600 text-white ring-red-600", "amber": "bg-amber-500 text-white ring-amber-500",
+                "green": "bg-emerald-600 text-white ring-emerald-600", "slate": "bg-slate-800 text-white ring-slate-800"} %}
+<div class="grid gap-1.5" style="grid-template-columns: repeat({{ items | length }}, minmax(0, 1fr))">
+  {% for value, label, count, tone in items %}
+  <a href="{{ path }}?status={{ value }}{{ extra }}" class="rounded-xl px-1 py-2 text-center ring-1 {{ tones[tone] if current == value else 'bg-white text-slate-600 ring-slate-200' }}">
+    <div class="text-lg font-extrabold leading-tight tabular-nums">{{ count }}</div>
+    <div class="text-[11px] font-semibold">{{ label }}</div>
+  </a>
+  {% endfor %}
+</div>
+{%- endmacro %}

@@ -1,0 +1,3 @@
+{# usage: {% block back %}{% with href="/x" %}{% include "_back.html" %}{% endwith %}{% endblock %} #}
+{% import "_ui.html" as ui %}
+<a href="{{ href }}" class="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white active:bg-white/10" aria-label="Back">{{ ui.icon("back", "h-6 w-6") }}</a>

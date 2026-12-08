@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}New student · {{ hostel.name }}{% endblock %}
+{% block back %}{% with href="/hostels/" ~ hostel.id ~ "/students" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}New student{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ hostel.name }}</div>{% endblock %}
+
+{% block content %}
+{% if error %}<div class="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ error }}</div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="space-y-5">
+  <div class="space-y-3 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <div class="text-xs font-bold uppercase tracking-wide text-slate-400">Student</div>
+    {{ ui.field("Full name", "name", value=form.name, required=True) }}
+    {{ ui.field("Father's name", "father_name", value=form.father_name) }}
+    {{ ui.field("Phone (login)", "phone", "tel", form.phone, True, "03XX XXXXXXX", 'inputmode="tel"') }}
+    {{ ui.field("Guardian phone", "guardian_phone", "tel", form.guardian_phone, False, "03XX XXXXXXX", 'inputmode="tel"') }}
+    {{ ui.field("CNIC / B-Form", "cnic", value=form.cnic, placeholder="35202-1234567-1", attrs='inputmode="numeric" autocomplete="off"') }}
+    {{ ui.field("Home city", "home_city", value=form.home_city) }}
+    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Photo</span>
+      <input type="file" name="photo" accept="image/*" capture="user" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700"></label>
+  </div>
+
+  <div class="space-y-3 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <div class="text-xs font-bold uppercase tracking-wide text-slate-400">Room & fee</div>
+    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Room <span class="text-red-500">*</span></span>
+      <select name="room_id" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base">
+        <option value="">Choose a room…</option>
+        {% for r in rooms %}<option value="{{ r.room.id }}" {{ 'selected' if form.room_id == r.room.id }}>Room {{ r.room.number }} · {{ r.free }} bed{{ 's' if r.free > 1 }} free</option>{% endfor %}
+      </select></label>
+    {{ ui.field("Joining date", "joining_date", "date", today, True) }}
+    <div class="grid grid-cols-2 gap-3">
+      {{ ui.field("Monthly fee (Rs)", "monthly_fee", "number", form.monthly_fee or 17000, True, "", 'inputmode="numeric" min="1"') }}
+      {{ ui.field("Security (Rs)", "security_deposit", "number", form.get("security_deposit", 5000), False, "", 'inputmode="numeric" min="0"') }}
+    </div>
+  </div>
+
+  <button class="w-full rounded-xl bg-brand-700 py-4 text-lg font-bold text-white shadow active:bg-brand-800">Add student</button>
+</form>
+{% endblock %}

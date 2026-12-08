@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Maine fee de di hai{% endblock %}
+{% block back %}{% with href="/student" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Maine fee de di hai{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">Goes straight to the owner</div>{% endblock %}
+
+{% block content %}
+<div class="mb-4 flex gap-3 rounded-2xl bg-brand-50 p-4 text-sm text-brand-900 ring-1 ring-brand-200">
+  {{ ui.icon("shield", "h-5 w-5 shrink-0") }}
+  <div>This goes <b>only to the hostel owner</b>. The manager can't see it. Yeh sirf owner dekh sakte hain.</div>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="space-y-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+  <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Kitni fee di? (Amount, Rs) <span class="text-red-500">*</span></span>
+    <input name="amount_claimed" type="number" inputmode="numeric" min="1" required value="{{ default_amount }}"
+           class="w-full rounded-xl border border-slate-300 px-4 py-3.5 text-3xl font-bold tabular-nums focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100"></label>
+  {{ ui.field("Kab di? (Date paid)", "date_paid", "date", today, True, "", 'max="' ~ today ~ '"') }}
+  <div>
+    <div class="mb-1 text-sm font-semibold text-slate-700">Kaise di? (Method)</div>
+    <div class="grid grid-cols-4 gap-2">
+      {% for m in methods %}
+      <label><input type="radio" name="method" value="{{ m.value }}" class="peer sr-only" {{ 'checked' if loop.first }}>
+        <span class="block rounded-xl border border-slate-300 py-2.5 text-center text-sm font-semibold text-slate-600 peer-checked:border-brand-700 peer-checked:bg-brand-700 peer-checked:text-white">{{ {"jazzcash":"JazzCash","easypaisa":"Easypaisa","bank":"Bank","cash":"Cash"}[m.value] }}</span></label>
+      {% endfor %}
+    </div>
+  </div>
+  {{ ui.field("Kis ko di? (Given to)", "paid_to", placeholder="e.g. Manager sahab") }}
+  <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Screenshot / receipt photo</span>
+    <input type="file" name="screenshot" accept="image/*" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700"></label>
+  <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Message</span>
+    <textarea name="message" rows="3" placeholder="Kuch aur batana ho to likhein…" class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100"></textarea></label>
+  <button class="w-full rounded-xl bg-red-600 py-4 text-lg font-bold text-white shadow active:bg-red-700">Send to owner</button>
+</form>
+{% endblock %}

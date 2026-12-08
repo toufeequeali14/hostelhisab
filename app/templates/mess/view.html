@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Mess menu · {{ app_name }}{% endblock %}
+{% block back %}{% with href="/more" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Mess menu{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ hostel.name if hostel else 'All hostels · today' }}</div>{% endblock %}
+
+{% block content %}
+{{ ui.hostel_chips(chip_hostels, selected, "/mess") }}
+
+{% if hostel %}
+  <a href="/hostels/{{ hostel.id }}/mess/edit" class="mb-4 flex items-center justify-center gap-2 rounded-xl bg-brand-700 py-3 font-bold text-white active:bg-brand-800">{{ ui.icon("edit", "h-5 w-5") }} Edit weekly menu</a>
+  {% include "mess/_week.html" %}
+{% else %}
+  <div class="mb-3 text-sm text-slate-500">Aaj ({{ days[today_wd] }}) ka khana in each hostel. Pick a hostel above to see or edit its full week.</div>
+  <div class="space-y-3">
+    {% for h, t in today %}
+    <a href="/mess?h={{ h.id }}" class="block overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5 active:scale-[.99] transition">
+      <div class="flex items-center justify-between bg-slate-50 px-4 py-2.5"><span class="font-bold text-slate-800">{{ h.name }}</span>{{ ui.icon("chevron", "h-4 w-4 text-slate-400") }}</div>
+      <div class="divide-y divide-slate-100">
+        {% for m in meals %}
+        <div class="flex gap-3 px-4 py-2.5">
+          <span class="w-16 shrink-0 pt-0.5 text-xs font-semibold uppercase tracking-wide text-slate-400">{{ meal_labels[m] }}</span>
+          <span class="text-sm {{ 'font-semibold text-slate-900' if t[m] else 'italic text-slate-400' }}">{{ t[m] or 'Not set' }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

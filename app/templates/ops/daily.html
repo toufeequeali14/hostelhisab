@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Daily report · {{ day }}{% endblock %}
+{% block heading %}Daily report{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ 'Aaj · ' if is_today }}{{ day.strftime('%A, %d %B') }}</div>{% endblock %}
+{% block content %}
+{{ ui.hostel_chips(chip_hostels, selected, "/report/daily", "&day=" ~ day) }}
+<div class="mb-3 flex items-center justify-between">
+  <a href="/report/daily?day={{ prev }}" class="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200">‹ {{ prev.strftime('%d %b') }}</a>
+  <span class="text-sm font-bold">{{ day.strftime('%d %b %Y') }}</span>
+  {% if next %}<a href="/report/daily?day={{ next }}" class="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200">{{ next.strftime('%d %b') }} ›</a>{% else %}<span class="w-16"></span>{% endif %}
+</div>
+
+<div class="rounded-2xl bg-gradient-to-br from-brand-700 to-brand-900 p-5 text-white shadow-card">
+  <div class="text-sm text-brand-200">Total received</div>
+  <div class="text-4xl font-extrabold tabular-nums">{{ total.total_in | pkr }}</div>
+  <div class="mt-1 text-sm text-brand-100">{{ total.receipts }} receipts</div>
+  <div class="mt-4 grid grid-cols-3 gap-2 text-center">
+    <div class="rounded-xl bg-white/10 py-2"><div class="text-[11px] text-brand-200">Expenses</div><div class="font-bold tabular-nums">{{ total.expenses | pkr_short }}</div></div>
+    <div class="rounded-xl bg-white/10 py-2"><div class="text-[11px] text-brand-200">Cash in hand</div><div class="font-bold tabular-nums">{{ '+' if total.net_cash > 0 }}{{ total.net_cash | pkr_short }}</div></div>
+    <div class="rounded-xl bg-white/10 py-2"><div class="text-[11px] text-brand-200">New students</div><div class="font-bold tabular-nums">{{ total.new_students }}</div></div>
+  </div>
+</div>
+{{ ui.wa_button(wa, "Send report on WhatsApp", "mt-3") }}
+
+{% for h in hostels %}{% set f = figs[h.id] %}
+{{ ui.section(h.name) }}
+<div class="divide-y divide-slate-100 rounded-2xl bg-white text-sm shadow-card ring-1 ring-slate-900/5">
+  {% for label, v, cls in [("Fees · cash", f.fee_cash, ""), ("Fees · online", f.fee_online, ""), ("Security deposits", f.deposits, ""),
+                            ("Expenses", -f.expenses, "text-red-600"), ("Cash in hand change", f.net_cash, "font-extrabold")] %}
+  <div class="flex justify-between px-4 py-2.5"><span class="text-slate-500">{{ label }}</span><span class="font-semibold tabular-nums {{ cls }}">{{ v | pkr }}</span></div>
+  {% endfor %}
+  {% if f.pending_expenses %}<div class="flex justify-between px-4 py-2.5 text-amber-800"><span>Expenses waiting for approval</span><span class="font-semibold tabular-nums">{{ f.pending_expenses | pkr }}</span></div>{% endif %}
+  <div class="flex justify-between px-4 py-2.5"><span class="text-slate-500">New students / check-outs</span><span class="font-semibold">{{ f.new_students }} / {{ f.checkouts }}</span></div>
+  {% for e in f.lines %}<a href="/expenses/{{ e.id }}" class="flex justify-between bg-slate-50/60 px-4 py-2 text-xs"><span class="truncate text-slate-500">– {{ e.description }}</span><span class="tabular-nums">{{ e.amount | pkr }}</span></a>{% endfor %}
+</div>
+{% endfor %}
+<p class="mt-3 text-center text-xs text-slate-500">"Cash in hand change" = cash received − expenses. Online money goes straight to the account.</p>
+{% endblock %}

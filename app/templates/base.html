@@ -1,0 +1,113 @@
+{% import "_ui.html" as ui %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#065f46">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="{{ app_name }}">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/static/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+      colors: { brand: { 50:'#ecfdf5',100:'#d1fae5',200:'#a7f3d0',300:'#6ee7b7',400:'#34d399',500:'#10b981',
+                         600:'#059669',700:'#047857',800:'#065f46',900:'#064e3b',950:'#022c22' } },
+      boxShadow: { card: '0 1px 2px rgba(15,23,42,.04), 0 4px 16px -4px rgba(15,23,42,.06)' },
+    } } };
+  </script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; font-feature-settings: "cv11", "ss01"; }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+    .pt-safe { padding-top: env(safe-area-inset-top); }
+    .no-scrollbar::-webkit-scrollbar { display: none; } .no-scrollbar { scrollbar-width: none; }
+    .htmx-request .htmx-hide { display: none; } .htmx-indicator { display: none; } .htmx-request .htmx-indicator { display: inline; }
+  </style>
+</head>
+<body class="bg-slate-200/60 font-sans text-slate-800 antialiased">
+<div class="relative mx-auto flex min-h-screen max-w-md flex-col bg-slate-50 shadow-xl shadow-slate-900/5">
+
+  {% block header %}
+  {% if user %}
+  <header class="pt-safe sticky top-0 z-30 bg-brand-800 text-white">
+    <div class="flex h-14 items-center gap-2 px-3">
+      {% block back %}{% endblock %}
+      <div class="min-w-0 flex-1 px-1">
+        <div class="truncate text-[17px] font-bold leading-tight">{% block heading %}{{ app_name }}{% endblock %}</div>
+        {% block subheading %}<div class="truncate text-xs text-brand-200">{{ user.name }}</div>{% endblock %}
+      </div>
+      <form method="post" action="/logout">
+        <button class="grid h-10 w-10 place-items-center rounded-xl text-brand-100 active:bg-white/10" aria-label="Logout">{{ ui.icon("logout") }}</button>
+      </form>
+    </div>
+  </header>
+  {% endif %}
+  {% endblock %}
+
+  {% if flashes %}
+  <div class="space-y-2 px-4 pt-3">
+    {% for f in flashes %}
+    <div class="flex items-start gap-2 rounded-xl px-4 py-3 text-sm font-medium
+      {{ 'bg-red-50 text-red-800 ring-1 ring-red-200' if f.kind == 'error' else 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200' }}">
+      {{ ui.icon("alert" if f.kind == "error" else "check", "h-5 w-5 shrink-0") }}<span>{{ f.msg }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <main class="flex-1 {% block main_cls %}px-4 py-4{% endblock %} {% if user %}pb-28{% endif %}">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% if user %}
+  {% if user.role.value == 'owner' %}
+    {% set nav = [('/owner', 'Home', 'home', None, True),
+                  ('/fees', 'Fees', 'wallet', None, False),
+                  ('/owner/approvals', 'Approvals', 'inbox', badges.approvals, False),
+                  ('/owner/complaints', 'Complaints', 'alert', badges.complaints, False),
+                  ('/more', 'More', 'grid', None, False)] %}
+  {% elif user.role.value == 'manager' %}
+    {% set nav = [('/manager', 'Home', 'home', None, True),
+                  ('/hostels/' ~ user.hostel_id ~ '/students', 'Students', 'users', None, False),
+                  ('/fees', 'Fees', 'wallet', None, False),
+                  ('/repairs', 'Repairs', 'wrench', None, False),
+                  ('/more', 'More', 'grid', None, False)] %}
+  {% else %}
+    {% set nav = [('/student', 'Home', 'home', None, True),
+                  ('/student/mess', 'Mess menu', 'food', None, False)] %}
+  {% endif %}
+  <nav class="pb-safe fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 border-t border-slate-200/80 bg-white/95 backdrop-blur">
+    <div class="flex">
+      {% for href, label, icon_name, count, exact in nav %}
+      {% set active = ((request.url.path == href) if exact else request.url.path.startswith(href))
+                      or (href == '/more' and request.url.path.startswith(('/owner/audit', '/deposits', '/mess', '/expenses', '/report', '/notices') + (('/repairs',) if user.role.value == 'owner' else ()))) %}
+      <a href="{{ href }}" class="relative flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] font-semibold
+         {{ 'text-brand-700' if active else 'text-slate-400' }}">
+        {% if active %}<span class="absolute top-0 h-0.5 w-8 rounded-full bg-brand-600"></span>{% endif %}
+        <span class="relative">{{ ui.icon(icon_name, "h-6 w-6") }}
+          {% if count %}<span class="absolute -right-2.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full
+            {{ 'bg-red-600' if icon_name == 'alert' else 'bg-amber-500' }} px-1 text-[10px] font-bold text-white ring-2 ring-white">{{ count }}</span>{% endif %}
+        </span>{{ label }}
+      </a>
+      {% endfor %}
+    </div>
+  </nav>
+  {% endif %}
+</div>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+  }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

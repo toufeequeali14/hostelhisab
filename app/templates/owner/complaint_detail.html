@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Complaint #{{ c.id }}{% endblock %}
+{% block back %}{% with href="/owner/complaints" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Complaint #{{ c.id }}{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ st.name }} · {{ hostel.name }}</div>{% endblock %}
+
+{% block content %}
+<div class="rounded-2xl bg-white p-4 shadow-card ring-1 {{ 'ring-2 ring-red-400' if c.status.value == 'open' else 'ring-slate-900/5' }}">
+  <div class="flex items-center justify-between"><span class="text-sm text-slate-500">Student says they paid</span>{{ ui.badge(c.status.value) }}</div>
+  <div class="mt-1 text-3xl font-extrabold tabular-nums">{{ c.amount_claimed | pkr }}</div>
+  <dl class="mt-3 space-y-2 text-sm">
+    <div class="flex justify-between"><dt class="text-slate-500">Paid on</dt><dd class="font-semibold">{{ c.date_paid.strftime('%d %b %Y') }}</dd></div>
+    <div class="flex justify-between"><dt class="text-slate-500">Method</dt><dd>{{ ui.method_chip(c.method) }}</dd></div>
+    <div class="flex justify-between"><dt class="text-slate-500">Given to</dt><dd class="font-semibold">{{ c.paid_to or '–' }}</dd></div>
+    <div class="flex justify-between"><dt class="text-slate-500">Reported</dt><dd class="font-semibold">{{ c.created_at | dt }}</dd></div>
+  </dl>
+  {% if c.message %}<blockquote class="mt-3 rounded-xl bg-slate-50 p-3 text-sm italic text-slate-700">"{{ c.message }}"</blockquote>{% endif %}
+  {% if c.screenshot %}<a href="/files/complaint/{{ c.id }}" target="_blank" class="mt-3 block"><img src="/files/complaint/{{ c.id }}" alt="Payment screenshot" class="max-h-72 w-full rounded-xl object-contain ring-1 ring-slate-200"></a>{% endif %}
+  {% if c.owner_note %}<div class="mt-3 rounded-xl bg-brand-50 p-3 text-sm text-brand-900"><b>Your note:</b> {{ c.owner_note }}</div>{% endif %}
+</div>
+
+<div class="mt-3 grid grid-cols-2 gap-2">
+  {% if wa_manager %}<a href="{{ wa_manager }}" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 rounded-xl bg-white py-3 text-sm font-bold text-slate-700 ring-1 ring-slate-200">{{ ui.icon("whatsapp", "h-4 w-4 text-[#25D366]") }} Ask manager</a>{% endif %}
+  <a href="{{ wa_student }}" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 rounded-xl bg-white py-3 text-sm font-bold text-slate-700 ring-1 ring-slate-200">{{ ui.icon("whatsapp", "h-4 w-4 text-[#25D366]") }} Message student</a>
+</div>
+
+{{ ui.section("What the record shows", "/students/" ~ st.id, "Profile") }}
+<div class="divide-y divide-slate-100 rounded-2xl bg-white text-sm shadow-card ring-1 ring-slate-900/5">
+  {% for i in open_invs %}
+  <div class="flex justify-between px-4 py-2.5"><span>{{ i.label }}</span><span class="flex items-center gap-2"><b class="tabular-nums text-red-600">{{ i.balance | pkr }}</b>{{ ui.badge(i.inv.status.value) }}</span></div>
+  {% else %}<div class="px-4 py-3 text-slate-500">No unpaid months.</div>{% endfor %}
+  {% for p in recent_payments[:3] %}
+  <div class="flex justify-between px-4 py-2.5 text-slate-500"><span>Last payment {{ p.created_at | dt('%d %b') }}</span><span class="tabular-nums">{{ p.amount | pkr }}</span></div>
+  {% endfor %}
+</div>
+
+{% if c.status.value == 'open' %}
+{{ ui.section("Decide") }}
+<form method="post" action="/owner/complaints/{{ c.id }}/decide" class="space-y-3 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+  {% if open_invs %}
+  <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">If accepted, add the payment to</span>
+    <select name="invoice_id" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base">
+      {% for i in open_invs %}<option value="{{ i.inv.id }}">{{ i.label }} · {{ i.balance | pkr }} due</option>{% endfor %}
+      <option value="">Don't add a payment</option>
+    </select></label>
+  {{ ui.field("Amount (Rs)", "amount", "number", [c.amount_claimed, open_invs[0].balance] | min, False, "", 'inputmode="numeric" min="1"') }}
+  {% endif %}
+  <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Note</span>
+    <textarea name="note" rows="2" placeholder="e.g. Manager confirmed, receipt missed" class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base"></textarea></label>
+  <div class="grid grid-cols-2 gap-2">
+    <button name="decision" value="reject" class="rounded-xl bg-slate-100 py-3.5 font-bold text-slate-700 active:bg-slate-200">Reject</button>
+    <button name="decision" value="accept" class="rounded-xl bg-brand-700 py-3.5 font-bold text-white active:bg-brand-800">Accept & fix</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Defaulters · {{ hostel.name }}{% endblock %}
+{% block back %}{% with href=("/manager" if user.role.value == 'manager' else "/hostels/" ~ hostel.id) %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Fee dues{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ hostel.name }}</div>{% endblock %}
+
+{% block content %}
+<div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+  <div class="text-sm text-slate-500">Total outstanding</div>
+  <div class="text-3xl font-extrabold tabular-nums text-red-600">{{ total | pkr }}</div>
+  <div class="mt-1 text-sm text-slate-500">{{ rows | length }} students past the due date · oldest first</div>
+</div>
+
+<div class="mt-4 space-y-2">
+  {% for r in rows %}
+  <div class="rounded-2xl bg-white p-3 shadow-card ring-1 {{ 'ring-red-200' if r.months >= 2 else 'ring-slate-900/5' }}">
+    <div class="flex items-center gap-3">
+      <a href="/students/{{ r.st.id }}" class="flex min-w-0 flex-1 items-center gap-3">
+        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-bold text-slate-700">{{ r.room.number if r.room else '–' }}</span>
+        <span class="min-w-0">
+          <span class="block truncate font-semibold">{{ r.st.name }}</span>
+          <span class="block text-xs {{ 'font-semibold text-red-600' if r.months >= 2 else 'text-slate-500' }}">{{ r.months }} month{{ 's' if r.months > 1 }} · since {{ r.oldest | month }}</span>
+        </span>
+      </a>
+      <div class="text-right font-bold tabular-nums text-red-600">{{ r.balance | pkr }}</div>
+    </div>
+    <div class="mt-2 grid grid-cols-2 gap-2">
+      <a href="{{ r.wa }}" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366]/10 py-2.5 text-sm font-bold text-[#128C4B] active:bg-[#25D366]/20">{{ ui.icon("whatsapp", "h-4 w-4") }} Reminder</a>
+      <a href="/students/{{ r.st.id }}/pay" class="flex items-center justify-center gap-1.5 rounded-xl bg-brand-50 py-2.5 text-sm font-bold text-brand-700 active:bg-brand-100">{{ ui.icon("wallet", "h-4 w-4") }} Record fee</a>
+    </div>
+  </div>
+  {% else %}
+  {{ ui.empty("No dues. Everyone has paid!") }}
+  {% endfor %}
+</div>
+{% endblock %}

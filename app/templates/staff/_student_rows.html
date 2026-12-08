@@ -1,0 +1,19 @@
+{% import "_ui.html" as ui %}
+<div class="mb-2 text-xs font-medium text-slate-500">{{ rows | length }} student{{ 's' if rows | length != 1 }}</div>
+<div class="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+  {% for st, room in rows %}
+  {% set d = due_map.get(st.id) %}
+  <a href="/students/{{ st.id }}" class="flex items-center gap-3 px-4 py-3 active:bg-slate-50">
+    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full {{ 'bg-red-50 text-red-600' if d else 'bg-brand-50 text-brand-700' }} text-sm font-bold">{{ room.number if room else '–' }}</span>
+    <div class="min-w-0 flex-1">
+      <div class="truncate font-semibold text-slate-900">{{ st.name }}</div>
+      <div class="truncate text-xs text-slate-500">{{ st.home_city }} · {{ st.monthly_fee | pkr }}/mo</div>
+    </div>
+    {% if d %}
+    <div class="text-right"><div class="text-sm font-bold tabular-nums text-red-600">{{ d.balance | pkr }}</div><div class="text-[11px] text-slate-400">{{ d.months }} month{{ 's' if d.months > 1 }}</div></div>
+    {% else %}{{ ui.badge("paid") }}{% endif %}
+  </a>
+  {% else %}
+  <div class="p-4">{{ ui.empty("No students match") }}</div>
+  {% endfor %}
+</div>

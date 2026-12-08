@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Record fee · {{ st.name }}{% endblock %}
+{% block back %}{% with href="/students/" ~ st.id %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Record fee{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ st.name }}</div>{% endblock %}
+
+{% block content %}
+{% if error %}<div class="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ error }}</div>{% endif %}
+{% if not open_invs %}
+  {{ ui.empty("No unpaid months. All fees are clear.") }}
+{% else %}
+<form method="post" enctype="multipart/form-data" class="space-y-5">
+  <div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <div class="mb-2 text-sm font-semibold text-slate-700">Month</div>
+    <div class="space-y-2">
+      {% for i in open_invs %}
+      <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:checked]:ring-2 has-[:checked]:ring-brand-100">
+        <span class="flex items-center gap-3">
+          <input type="radio" name="invoice_id" value="{{ i.inv.id }}" data-balance="{{ i.balance }}" {{ 'checked' if i.inv.id == selected }} class="h-5 w-5 accent-brand-700" required>
+          <span><span class="block font-semibold">{{ i.label }}</span><span class="text-xs text-slate-500">{{ i.inv.status.value | capitalize }}{% if i.paid %} · {{ i.paid | pkr }} paid{% endif %}</span></span>
+        </span>
+        <span class="font-bold tabular-nums text-red-600">{{ i.balance | pkr }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="space-y-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Amount (Rs)</span>
+      <input id="amount" name="amount" type="number" inputmode="numeric" min="1" required value="{{ amount or '' }}"
+             class="w-full rounded-xl border border-slate-300 px-4 py-3.5 text-3xl font-bold tabular-nums focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100">
+      <span class="mt-1 block text-xs text-slate-500">Partial payment allowed.</span></label>
+
+    <div>
+      <div class="mb-1 text-sm font-semibold text-slate-700">Method</div>
+      <div class="grid grid-cols-4 gap-2">
+        {% for m in methods %}
+        <label><input type="radio" name="method" value="{{ m.value }}" class="peer sr-only" {{ 'checked' if (method or 'cash') == m.value }}>
+          <span class="block rounded-xl border border-slate-300 py-2.5 text-center text-sm font-semibold text-slate-600 peer-checked:border-brand-700 peer-checked:bg-brand-700 peer-checked:text-white">{{ {"jazzcash":"JazzCash","easypaisa":"Easypaisa","bank":"Bank","cash":"Cash"}[m.value] }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+    {{ ui.field("Reference / TXN ID (online)", "reference", value=reference, placeholder="Optional") }}
+    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Proof photo</span>
+      <input type="file" name="proof" accept="image/*" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700"></label>
+  </div>
+
+  <button class="w-full rounded-xl bg-brand-700 py-4 text-lg font-bold text-white shadow active:bg-brand-800">Save & get receipt</button>
+  <p class="text-center text-xs text-slate-500">Saved payments can't be edited or deleted without the owner's approval.</p>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Pre-fill the amount with the selected month's balance.
+  (() => {
+    const amt = document.getElementById('amount');
+    if (!amt) return;
+    const sync = () => { const r = document.querySelector('input[name=invoice_id]:checked'); if (r && !amt.dataset.touched) amt.value = r.dataset.balance; };
+    amt.addEventListener('input', () => amt.dataset.touched = '1');
+    document.querySelectorAll('input[name=invoice_id]').forEach((r) => r.addEventListener('change', () => { delete amt.dataset.touched; sync(); }));
+    if (!amt.value) sync();
+  })();
+</script>
+{% endblock %}

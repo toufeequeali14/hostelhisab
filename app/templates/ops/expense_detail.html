@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Expense{% endblock %}
+{% block back %}{% with href="/expenses" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Expense{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ hostel.name }}</div>{% endblock %}
+{% block content %}
+<div class="rounded-2xl bg-white p-5 text-center shadow-card ring-1 ring-slate-900/5">
+  <div class="text-sm text-slate-500">{{ labels[e.category] }}</div>
+  <div class="text-4xl font-extrabold tabular-nums">{{ e.amount | pkr }}</div>
+  <div class="mt-1 font-semibold">{{ e.description }}</div>
+  <div class="mt-2">{{ ui.badge(e.approval_status.value) }}</div>
+</div>
+<dl class="mt-4 divide-y divide-slate-100 rounded-2xl bg-white text-sm shadow-card ring-1 ring-slate-900/5">
+  <div class="flex justify-between px-4 py-2.5"><dt class="text-slate-500">Added by</dt><dd class="font-semibold">{{ by.name }}</dd></div>
+  <div class="flex justify-between px-4 py-2.5"><dt class="text-slate-500">Date</dt><dd class="font-semibold">{{ e.created_at | dt }}</dd></div>
+  {% if decider %}<div class="flex justify-between px-4 py-2.5"><dt class="text-slate-500">Decided by</dt><dd class="font-semibold">{{ decider.name }} · {{ e.decided_at | dt('%d %b') }}</dd></div>{% endif %}
+</dl>
+{% if e.receipt_image %}<a href="/files/expense/{{ e.id }}" target="_blank" class="mt-3 block rounded-xl bg-white py-3 text-center font-semibold text-brand-700 ring-1 ring-slate-200">📎 View receipt / bill</a>
+{% else %}<div class="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">{{ ui.icon("alert", "h-5 w-5 shrink-0") }} No receipt photo attached.</div>{% endif %}
+
+{{ ui.section("Need to change it?") }}
+{% if pending_edit %}
+  <div class="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">A change request is waiting for the owner: "{{ pending_edit.reason }}"</div>
+{% else %}
+<form method="post" action="/expenses/{{ e.id }}/edit" class="space-y-3 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+  <div class="grid grid-cols-2 gap-3">
+    {{ ui.field("New amount", "amount", "number", e.amount, attrs='inputmode="numeric" min="1"') }}
+    {{ ui.field("Description", "description", value=e.description) }}
+  </div>
+  {{ ui.field("Reason", "reason", required=True, placeholder="Why does it need to change?") }}
+  <label class="flex items-center gap-2 text-sm font-semibold text-red-700"><input type="checkbox" name="delete" value="1" class="h-5 w-5 accent-red-600"> Void this expense instead</label>
+  <button class="w-full rounded-xl bg-slate-800 py-3 font-bold text-white">{{ 'Apply change' if user.role.value == 'owner' else 'Send to owner for approval' }}</button>
+</form>
+{% endif %}
+{% endblock %}

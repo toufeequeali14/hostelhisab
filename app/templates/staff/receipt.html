@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Receipt {{ p.receipt_no }}{% endblock %}
+{% block back %}{% with href="/students/" ~ st.id %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Receipt{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ p.receipt_no }}</div>{% endblock %}
+
+{% block content %}
+{% if new %}
+<div class="mb-4 flex flex-col items-center text-center">
+  <span class="grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-emerald-600 ring-8 ring-emerald-50">{{ ui.icon("check", "h-8 w-8") }}</span>
+  <div class="mt-3 text-lg font-bold">Payment saved</div>
+  <div class="text-sm text-slate-500">Send the receipt to the student now.</div>
+</div>
+{% endif %}
+
+<div class="relative overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+  <div class="bg-brand-800 px-5 py-4 text-white">
+    <div class="text-xs font-medium uppercase tracking-wider text-brand-200">{{ 'Security deposit receipt' if p.kind.value == 'deposit' else 'Fee receipt' }}</div>
+    <div class="text-lg font-bold">{{ hostel.name }}</div>
+  </div>
+  <div class="px-5 py-5 text-center {{ 'opacity-50' if p.deleted_at }}">
+    <div class="text-sm text-slate-500">Amount received</div>
+    <div class="text-4xl font-extrabold tabular-nums text-slate-900 {{ 'line-through' if p.deleted_at }}">{{ p.amount | pkr }}</div>
+    {% if p.deleted_at %}<div class="mt-1 text-sm font-bold text-red-600">VOIDED (owner approved)</div>{% endif %}
+  </div>
+  <div class="mx-5 border-t border-dashed border-slate-300"></div>
+  <dl class="space-y-2.5 px-5 py-4 text-sm">
+    {% for label, value in [
+        ("Receipt #", p.receipt_no), ("Student", st.name), ("Month", inv.month | month) if inv else ("For", "Security deposit"),
+        ("Method", p.method.value | capitalize ~ (" · " ~ p.reference if p.reference else "")),
+        ("Received by", receiver.name if receiver else "–"), ("Date", p.created_at | dt)] %}
+    <div class="flex justify-between gap-4"><dt class="text-slate-500">{{ label }}</dt><dd class="text-right font-semibold text-slate-800">{{ value }}</dd></div>
+    {% endfor %}
+    {% if inv %}
+    <div class="flex justify-between gap-4 pt-1"><dt class="text-slate-500">{{ inv.month | month }} status</dt>
+      <dd>{% if remaining > 0 %}<span class="font-bold text-amber-700">{{ remaining | pkr }} remaining</span>{% else %}{{ ui.badge("paid") }}{% endif %}</dd></div>
+    {% else %}
+    <div class="flex justify-between gap-4 pt-1"><dt class="text-slate-500">Deposit status</dt>
+      <dd>{% if remaining > 0 %}<span class="font-bold text-amber-700">{{ remaining | pkr }} remaining</span>{% else %}{{ ui.badge("collected") }}{% endif %}</dd></div>
+    {% endif %}
+  </dl>
+  {% if p.proof_image %}<div class="px-5 pb-4"><a href="/files/payment/{{ p.id }}" target="_blank" class="text-sm font-semibold text-brand-700">View proof photo →</a></div>{% endif %}
+</div>
+
+<div class="mt-4 space-y-2">
+  {{ ui.wa_button(wa_link, "Send WhatsApp receipt") }}
+  <a href="/students/{{ st.id }}" class="block rounded-xl bg-white py-3.5 text-center font-bold text-slate-700 ring-1 ring-slate-200 active:bg-slate-50">Done</a>
+</div>
+{% endblock %}

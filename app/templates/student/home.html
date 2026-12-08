@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}My fees · {{ app_name }}{% endblock %}
+{% block heading %}Assalam-o-Alaikum, {{ st.name.split()[0] }}{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ hostel.name }}{% if room %} · Room {{ room.number }}{% endif %}</div>{% endblock %}
+
+{% block content %}
+{% set status = current.inv.status.value if current else 'paid' %}
+{% set theme = {"paid": ("from-emerald-600 to-emerald-800", "PAID"), "partial": ("from-amber-500 to-amber-700", "PARTIAL"),
+                "unpaid": ("from-red-600 to-red-800", "UNPAID")}[status] %}
+<div class="rounded-2xl bg-gradient-to-br {{ theme[0] }} p-5 text-white shadow-card">
+  <div class="flex items-center justify-between">
+    <span class="text-sm font-medium text-white/80">{{ current.label if current else 'This month' }} fee</span>
+    <span class="rounded-full bg-white/20 px-3 py-1 text-xs font-extrabold tracking-wider">{{ theme[1] }}</span>
+  </div>
+  {% if current %}
+  <div class="mt-2 text-4xl font-extrabold tabular-nums">{{ (current.balance if current.balance else current.paid) | pkr }}</div>
+  <div class="mt-1 text-sm text-white/80">
+    {% if status == 'paid' %}Received in full. Shukriya!{% elif status == 'partial' %}{{ current.paid | pkr }} paid · {{ current.balance | pkr }} remaining{% else %}Due by {{ current.inv.due_date.strftime('%d %B') }}{% endif %}
+  </div>
+  {% else %}<div class="mt-2 text-lg font-semibold">No invoice yet</div>{% endif %}
+  {% if balance and (not current or balance != current.balance) %}
+  <div class="mt-4 rounded-xl bg-black/15 px-3 py-2 text-sm">Total balance (all months): <b class="tabular-nums">{{ balance | pkr }}</b></div>
+  {% endif %}
+</div>
+
+{# The key button #}
+<a href="/student/complaint" class="mt-4 flex items-center gap-4 rounded-2xl bg-white p-4 shadow-card ring-2 {{ 'ring-red-500' if balance else 'ring-slate-200' }} active:scale-[.99] transition">
+  <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl {{ 'bg-red-600 text-white' if balance else 'bg-slate-100 text-slate-600' }}">{{ ui.icon("receipt", "h-6 w-6") }}</span>
+  <span class="min-w-0 flex-1">
+    <span class="block text-lg font-extrabold text-slate-900">Maine fee de di hai</span>
+    <span class="block text-sm text-slate-500">Paid but showing unpaid? Tell the owner directly.</span>
+  </span>
+  {{ ui.icon("chevron", "h-5 w-5 text-slate-400") }}
+</a>
+
+{# Repairs: report + confirm (rule 7) #}
+{% set to_confirm = tickets | selectattr("status.value", "equalto", "done") | list %}
+{% for t in to_confirm %}
+<a href="/repairs/{{ t.id }}" class="mt-4 flex items-center gap-3 rounded-2xl bg-violet-50 p-4 ring-2 ring-violet-400">
+  <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-600 text-white">{{ ui.icon("wrench") }}</span>
+  <span class="min-w-0 flex-1"><span class="block font-bold text-violet-900">Kya theek ho gaya?</span><span class="block truncate text-sm text-violet-800">{{ t.description }}: tap to confirm</span></span>
+  {{ ui.icon("chevron", "h-5 w-5 text-violet-400") }}</a>
+{% endfor %}
+<a href="/student/repair" class="mt-3 flex items-center gap-3 rounded-2xl bg-white p-3.5 shadow-card ring-1 ring-slate-900/5 active:scale-[.99] transition">
+  <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600">{{ ui.icon("wrench") }}</span>
+  <span class="min-w-0 flex-1"><span class="block font-bold">Room me koi masla? Report a problem</span><span class="block text-sm text-slate-500">Fan, tap, light, AC, door…</span></span>
+  {{ ui.icon("chevron", "h-5 w-5 text-slate-400") }}</a>
+{% if tickets %}
+<div class="mt-2 divide-y divide-slate-100 rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+  {% for t in tickets %}
+  <a href="/repairs/{{ t.id }}" class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"><span class="truncate">{{ t.description }}</span>{% include "ops/_status.html" %}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{# Aaj ka khana #}
+{% if food.values() | select | list %}
+{{ ui.section("Aaj ka khana · Today's menu", "/student/mess", "Full week") }}
+<a href="/student/mess" class="grid grid-cols-3 divide-x divide-slate-100 rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+  {% for m in ["breakfast", "lunch", "dinner"] %}
+  <div class="px-3 py-3">
+    <div class="text-[11px] font-semibold uppercase tracking-wide text-amber-700">{{ meal_labels[m] }}</div>
+    <div class="mt-0.5 text-sm font-semibold leading-snug text-slate-800">{{ food[m] or '–' }}</div>
+  </div>
+  {% endfor %}
+</a>
+{% endif %}
+
+{% if complaints %}
+{{ ui.section("My complaints") }}
+<div class="divide-y divide-slate-100 rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+  {% for c in complaints %}
+  <div class="px-4 py-3">
+    <div class="flex items-center justify-between"><span class="font-semibold tabular-nums">{{ c.amount_claimed | pkr }} · {{ c.date_paid.strftime('%d %b') }}</span>{{ ui.badge(c.status.value) }}</div>
+    <div class="text-xs text-slate-500">{% if c.status.value == 'open' %}Sent to the owner {{ c.created_at | ago }}. Under review.{% else %}{{ c.owner_note or 'Decided by the owner' }}{% endif %}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if notices %}
+{{ ui.section("Notices") }}
+<div class="space-y-2">
+  {% for n in notices %}
+  <div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <div class="flex items-start gap-3">
+      <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-700">{{ ui.icon("bell", "h-4 w-4") }}</span>
+      <div><div class="font-semibold">{{ n.title }}</div><p class="mt-0.5 text-sm text-slate-600">{{ n.body }}</p><div class="mt-1 text-xs text-slate-400">{{ n.created_at | ago }}</div></div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{{ ui.section("Fee history") }}
+<div class="divide-y divide-slate-100 rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+  {% for i in invoices %}
+  <div class="flex items-center justify-between px-4 py-3">
+    <div><div class="font-semibold">{{ i.label }}</div><div class="text-xs text-slate-500">{{ i.paid | pkr }} of {{ (i.inv.amount_due + i.inv.late_fee) | pkr }}</div></div>
+    {{ ui.badge(i.inv.status.value) }}
+  </div>
+  {% else %}<div class="p-4">{{ ui.empty("No invoices yet") }}</div>{% endfor %}
+</div>
+
+{{ ui.section("Security deposit") }}
+<div class="flex items-center justify-between rounded-2xl bg-white px-4 py-3 shadow-card ring-1 ring-slate-900/5">
+  <div><div class="font-semibold tabular-nums">{{ deposit_paid | pkr }} of {{ st.security_deposit | pkr }}</div><div class="text-xs text-slate-500">Refunded at check-out after dues are cleared</div></div>
+  {{ ui.badge("collected" if deposit_paid >= st.security_deposit else "partial" if deposit_paid else "unpaid") }}
+</div>
+
+{% if payments %}
+{{ ui.section("My receipts") }}
+<div class="divide-y divide-slate-100 rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+  {% for p in payments %}
+  <div class="flex items-center justify-between px-4 py-3">
+    <div><div class="flex items-center gap-2 font-bold tabular-nums">{{ p.amount | pkr }} {{ ui.method_chip(p.method) }}{% if p.kind.value == 'deposit' %}<span class="rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700">Deposit</span>{% endif %}</div><div class="text-xs text-slate-500">{{ p.receipt_no }} · {{ p.created_at | dt('%d %b %Y') }}</div></div>
+    {{ ui.icon("check", "h-5 w-5 text-emerald-600") }}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if accounts %}
+{{ ui.section("Pay online") }}
+<div class="space-y-2">
+  {% for a in accounts %}
+  <div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <div class="text-xs font-bold uppercase tracking-wide text-slate-400">{{ {"jazzcash":"JazzCash","easypaisa":"Easypaisa","bank":"Bank transfer"}.get(a.method, a.method) }}</div>
+    <div class="mt-0.5 font-semibold">{{ a.title }}</div>
+    <div class="font-mono text-sm tabular-nums text-slate-700 break-all">{{ a.number }}</div>
+  </div>
+  {% endfor %}
+  <p class="px-1 text-xs text-slate-500">Send only to these accounts. After paying, show the screenshot to the manager.</p>
+</div>
+{% endif %}
+
+{% if rules %}
+{{ ui.section("Hostel rules") }}
+<div class="divide-y divide-slate-100 rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+  {% for r in rules %}
+  <details class="group px-4 py-3"><summary class="flex cursor-pointer list-none items-center justify-between font-semibold">{{ r.title }}<span class="text-slate-400 transition group-open:rotate-90">{{ ui.icon("chevron", "h-4 w-4") }}</span></summary>
+    <p class="mt-1 text-sm text-slate-600">{{ r.body }}</p></details>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

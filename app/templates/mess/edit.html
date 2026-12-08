@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Edit mess menu · {{ hostel.name }}{% endblock %}
+{% block back %}{% with href="/mess" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Edit mess menu{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ hostel.name }}</div>{% endblock %}
+
+{% block content %}
+<form method="post" class="space-y-3">
+  {% for d in range(7) %}
+  <details class="group overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5" {{ 'open' if d == today_wd }}>
+    <summary class="flex cursor-pointer list-none items-center justify-between px-4 py-3">
+      <span class="font-bold text-slate-800">{{ days[d] }}{% if d == today_wd %} <span class="ml-1 rounded-full bg-brand-700 px-2 py-0.5 text-[11px] font-bold text-white">Today</span>{% endif %}</span>
+      <span class="text-slate-400 transition group-open:rotate-90">{{ ui.icon("chevron", "h-4 w-4") }}</span>
+    </summary>
+    <div class="space-y-3 border-t border-slate-100 px-4 py-3">
+      {% for m in meals %}
+      <label class="block"><span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ meal_labels[m] }} · {{ m }}</span>
+        <input name="m_{{ d }}_{{ m }}" value="{{ menu[(d, m)] }}" maxlength="120" placeholder="e.g. Chicken karahi, roti"
+               class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100"></label>
+      {% endfor %}
+    </div>
+  </details>
+  {% endfor %}
+
+  {% if can_copy %}
+  <label class="flex items-center gap-3 rounded-xl bg-white p-3 text-sm font-semibold ring-1 ring-slate-200">
+    <input type="checkbox" name="all_hostels" value="1" class="h-5 w-5 accent-brand-700"> Same menu for all hostels</label>
+  {% endif %}
+  <button class="w-full rounded-xl bg-brand-700 py-4 text-lg font-bold text-white shadow active:bg-brand-800">Save menu</button>
+  <p class="text-center text-xs text-slate-500">Students see the new menu right away. Changes are logged.</p>
+</form>
+{% endblock %}

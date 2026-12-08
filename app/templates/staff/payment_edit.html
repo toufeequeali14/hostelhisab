@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Change payment {{ p.receipt_no }}{% endblock %}
+{% block back %}{% with href="/students/" ~ st.id %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}{{ 'Change payment' if user.role.value == 'owner' else 'Request a change' }}{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ p.receipt_no }} · {{ st.name }}</div>{% endblock %}
+
+{% block content %}
+{% if user.role.value != 'owner' %}
+<div class="mb-4 flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+  {{ ui.icon("shield", "h-5 w-5 shrink-0") }}
+  <div>Saved payments can't be changed directly. Your request goes to the <b>owner</b>, and the payment stays as it is until they approve it. Every request is recorded in the audit log.</div>
+</div>
+{% endif %}
+{% if error %}<div class="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ error }}</div>{% endif %}
+
+<div class="mb-4 rounded-2xl bg-white p-4 text-sm shadow-card ring-1 ring-slate-900/5">
+  <div class="text-xs font-bold uppercase tracking-wide text-slate-400">Current entry</div>
+  <div class="mt-1 flex items-center gap-2"><span class="text-2xl font-bold tabular-nums">{{ p.amount | pkr }}</span>{{ ui.method_chip(p.method) }}</div>
+  <div class="text-slate-500">{{ p.created_at | dt }}{% if p.reference %} · {{ p.reference }}{% endif %}</div>
+</div>
+
+<form method="post" class="space-y-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+  {{ ui.field("Correct amount (Rs)", "amount", "number", p.amount, False, "", 'inputmode="numeric" min="1"') }}
+  <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Method</span>
+    <select name="method" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base">
+      {% for m in methods %}<option value="{{ m.value }}" {{ 'selected' if m == p.method }}>{{ m.value | capitalize }}</option>{% endfor %}
+    </select></label>
+  {{ ui.field("Reference", "reference", value=p.reference) }}
+  <label class="flex items-center gap-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800">
+    <input type="checkbox" name="delete" value="1" class="h-5 w-5 accent-red-600"> Void this payment (entered by mistake)</label>
+  <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Reason <span class="text-red-500">*</span></span>
+    <textarea name="reason" required rows="2" placeholder="Why does this need to change?" class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100"></textarea></label>
+  <button class="w-full rounded-xl bg-brand-700 py-4 text-lg font-bold text-white active:bg-brand-800">{{ 'Apply change' if user.role.value == 'owner' else 'Send to owner' }}</button>
+</form>
+{% endblock %}

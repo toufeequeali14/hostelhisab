@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}More · {{ app_name }}{% endblock %}
+{% block heading %}More{% endblock %}
+
+{% block content %}
+{% macro tile(href, icon_name, title, sub, tone) -%}
+<a href="{{ href }}" class="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5 transition active:scale-[.99]">
+  <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl {{ tone }}">{{ ui.icon(icon_name, "h-6 w-6") }}</span>
+  <span class="min-w-0 flex-1"><span class="block font-bold text-slate-900">{{ title }}</span><span class="block truncate text-sm text-slate-500">{{ sub }}</span></span>
+  {{ ui.icon("chevron", "h-5 w-5 text-slate-400") }}
+</a>
+{%- endmacro %}
+
+<div class="space-y-3">
+  {{ tile("/report/daily", "receipt", "Daily report", "Today's cash, online, expenses · send on WhatsApp", "bg-brand-50 text-brand-700") }}
+  {% if user.role.value == 'owner' %}{{ tile("/repairs", "wrench", "Repairs", "Open jobs, costs, repeat problems", "bg-violet-50 text-violet-700") }}
+  {% else %}{{ tile("/fees", "wallet", "Monthly fees", "Who has paid, partial, unpaid", "bg-brand-50 text-brand-700") }}{% endif %}
+  {{ tile("/expenses", "wallet", "Expenses", "Bills, ration, salaries · with receipts", "bg-red-50 text-red-600") }}
+  {{ tile("/deposits", "shield", "Security deposits", (t.deposits | pkr) ~ " held · " ~ t.deposit_due_students ~ " students not fully paid", "bg-sky-50 text-sky-700") }}
+  {{ tile("/mess", "food", "Mess menu", "Weekly menu", "bg-amber-50 text-amber-700") }}
+  {{ tile("/notices", "bell", "Notices & rules", "Post to students · hostel rules", "bg-sky-50 text-sky-700") }}
+  {% if user.role.value == 'owner' %}{{ tile("/owner/audit", "log", "Audit log", "Every change, who did it and when", "bg-slate-100 text-slate-700") }}{% endif %}
+</div>
+
+{% if user.role.value == 'owner' %}
+{{ ui.section("Hostels") }}
+<div class="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+  {% for h in hostels %}
+  <a href="/hostels/{{ h.id }}" class="flex items-center gap-3 px-4 py-3 active:bg-slate-50">
+    <span class="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-600">{{ ui.icon("building", "h-5 w-5") }}</span>
+    <span class="min-w-0 flex-1"><span class="block truncate font-semibold">{{ h.name }}</span><span class="block truncate text-xs text-slate-500">{{ h.address }}</span></span>
+    {{ ui.icon("chevron", "h-4 w-4 text-slate-400") }}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

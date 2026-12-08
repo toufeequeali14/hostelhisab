@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Repair reports{% endblock %}
+{% block back %}{% with href="/repairs" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Repair reports{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{% if selected %}{{ hostels[selected].name }}{% else %}All hostels{% endif %} · last 90 days</div>{% endblock %}
+{% block content %}
+{{ ui.hostel_chips(chip_hostels, selected, "/repairs/reports") }}
+
+{{ ui.section("Problems that keep coming back") }}
+<div class="space-y-2">
+  {% for r in recurring %}
+  <div class="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-card ring-1 ring-red-200">
+    <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-red-50 text-lg font-extrabold text-red-600">{{ r.count }}×</span>
+    <div class="min-w-0 flex-1"><div class="font-semibold">Room {{ rooms[r.room_id].number }} · {{ trades[r.category] }}</div>
+      <div class="text-xs text-slate-500">{{ hostels[r.hostel_id].name }} · fix it properly once instead of paying again</div></div>
+    <div class="shrink-0 font-bold tabular-nums">{{ r.cost | pkr }}</div>
+  </div>
+  {% else %}{{ ui.empty("No repeat problems. 👍") }}{% endfor %}
+</div>
+
+{{ ui.section("Repair cost by month") }}
+<div class="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+  <table class="w-full text-sm tabular-nums">
+    <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-3 py-2 text-left">Hostel</th>{% for m in by_month %}<th class="px-3 py-2 text-right">{{ m | month }}</th>{% endfor %}</tr></thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for h in shown %}<tr><td class="px-3 py-2.5 font-semibold">{{ h.name | hshort }}</td>{% for m, v in by_month.items() %}<td class="px-3 py-2.5 text-right">{{ v.get(h.id, 0) | pkr_short }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{{ ui.section("Cost per worker") }}
+<div class="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+  {% for r in per_worker %}{% set w = workers[r.worker_id] %}
+  <div class="flex items-center justify-between px-4 py-3">
+    <div><div class="font-semibold">{{ w.name }}</div><div class="text-xs text-slate-500">{{ trades[w.trade] }} · {{ r.jobs }} job{{ 's' if r.jobs > 1 }}</div></div>
+    <div class="text-right"><div class="font-bold tabular-nums">{{ r.cost | pkr }}</div><div class="text-[11px] text-slate-400">avg {{ (r.cost // r.jobs) | pkr }}</div></div>
+  </div>
+  {% else %}<div class="p-4">{{ ui.empty("No jobs yet.") }}</div>{% endfor %}
+</div>
+{% endblock %}

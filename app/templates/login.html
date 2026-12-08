@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Login · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="flex min-h-[85vh] flex-col justify-center">
+  <div class="mb-8 text-center">
+    <img src="/static/icons/icon-192.png" alt="" class="mx-auto mb-4 h-20 w-20 rounded-2xl shadow">
+    <h1 class="text-3xl font-extrabold text-brand-800">{{ app_name }}</h1>
+    <p class="mt-1 text-slate-500">Hostel ka poora hisaab, aap ke phone par</p>
+  </div>
+
+  {% if error %}
+  <div class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" action="/login" class="space-y-4 rounded-2xl bg-white p-5 shadow-sm">
+    <label class="block">
+      <span class="mb-1 block text-sm font-semibold text-slate-600">Phone number</span>
+      <input name="phone" type="tel" inputmode="tel" autocomplete="username" required
+             value="{{ phone or '' }}" placeholder="03XX XXXXXXX"
+             class="w-full rounded-xl border border-slate-300 px-4 py-3 text-lg focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100">
+    </label>
+    <label class="block">
+      <span class="mb-1 block text-sm font-semibold text-slate-600">Password</span>
+      <input name="password" type="password" autocomplete="current-password" required
+             class="w-full rounded-xl border border-slate-300 px-4 py-3 text-lg focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100">
+    </label>
+    <button class="w-full rounded-xl bg-brand-700 py-3.5 text-lg font-bold text-white shadow active:bg-brand-800">
+      Login
+    </button>
+  </form>
+</div>
+{% endblock %}

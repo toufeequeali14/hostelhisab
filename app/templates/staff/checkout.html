@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Check-out · {{ st.name }}{% endblock %}
+{% block back %}{% with href="/students/" ~ st.id %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Check-out clearance{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ st.name }}</div>{% endblock %}
+
+{% block content %}
+<div class="divide-y divide-slate-100 rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+  <div class="flex justify-between px-4 py-3"><span class="text-slate-500">Security deposit received</span><span class="font-bold tabular-nums">{{ held | pkr }}{% if held < st.security_deposit %} <span class="text-xs font-medium text-slate-400">of {{ st.security_deposit | pkr }}</span>{% endif %}</span></div>
+  <div class="flex justify-between px-4 py-3"><span class="text-slate-500">Outstanding dues</span><span class="font-bold tabular-nums {{ 'text-red-600' if balance }}">{{ balance | pkr }}</span></div>
+  <div class="flex justify-between px-4 py-4"><span class="font-semibold">Refund to student</span><span class="text-2xl font-extrabold tabular-nums text-brand-700">{{ refund | pkr }}</span></div>
+</div>
+
+{% if st.status.value != 'active' %}
+  <div class="mt-4">{{ ui.empty("Already checked out.") }}</div>
+{% else %}
+<form method="post" class="mt-4 space-y-3">
+  {% if balance > 0 %}
+  <div class="flex gap-3 rounded-2xl bg-red-50 p-4 text-sm text-red-800 ring-1 ring-red-200">
+    {{ ui.icon("alert", "h-5 w-5 shrink-0") }}<div>Dues of <b>{{ balance | pkr }}</b> are unpaid. Collect them first{% if user.role.value == 'owner' %}, or override below{% else %}. Only the owner can override{% endif %}.</div>
+  </div>
+  {% if user.role.value == 'owner' %}
+  <label class="flex items-center gap-3 rounded-xl bg-white p-3 text-sm font-semibold ring-1 ring-slate-200"><input type="checkbox" name="override" value="1" class="h-5 w-5 accent-brand-700"> Owner override: check out anyway</label>
+  {% endif %}
+  {% endif %}
+  <button class="w-full rounded-xl bg-brand-700 py-4 text-lg font-bold text-white active:bg-brand-800 disabled:opacity-40" {{ 'disabled' if balance > 0 and user.role.value != 'owner' }}>Confirm check-out</button>
+</form>
+{% endif %}
+{% endblock %}

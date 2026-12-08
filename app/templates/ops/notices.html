@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Notices & rules{% endblock %}
+{% block back %}{% with href="/more" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Notices & rules{% endblock %}
+{% macro hostel_select(name="hostel_id", value=None) -%}
+<select name="{{ name }}" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base">
+  {% if user.role.value == 'owner' %}<option value="all">All hostels</option>{% endif %}
+  {% for h in hostel_list %}<option value="{{ h.id }}" {{ 'selected' if h.id == value }}>{{ h.name }}</option>{% endfor %}
+</select>
+{%- endmacro %}
+{% block content %}
+{{ ui.hostel_chips(chip_hostels, selected, "/notices") }}
+<details class="rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5" {{ 'open' if not rows }}>
+  <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-bold text-brand-700">{{ ui.icon("plus") }} New notice</summary>
+  <form method="post" action="/notices" class="space-y-3 border-t border-slate-100 p-4">
+    {{ hostel_select() }}
+    {{ ui.field("Title", "title", required=True, placeholder="e.g. Water tank cleaning on Sunday") }}
+    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Message</span>
+      <textarea name="body" rows="3" class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100"></textarea></label>
+    <button class="w-full rounded-xl bg-brand-700 py-3 font-bold text-white">Post notice</button>
+  </form>
+</details>
+
+{{ ui.section("Notices") }}
+<div class="space-y-2">
+  {% for n in rows %}
+  <div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <div class="flex items-start justify-between gap-2"><div class="font-semibold">{{ n.title }}</div>
+      <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{{ hostels[n.hostel_id].name | hshort if n.hostel_id else 'All hostels' }}</span></div>
+    {% if n.body %}<p class="mt-1 text-sm text-slate-600">{{ n.body }}</p>{% endif %}
+    <div class="mt-1 text-xs text-slate-400">{{ n.created_at | ago }}</div>
+  </div>
+  {% else %}{{ ui.empty("No notices yet.") }}{% endfor %}
+</div>
+
+<div id="rules"></div>
+{{ ui.section("Hostel rules") }}
+<div class="space-y-2">
+  {% for r in rules %}
+  {% set editable = user.role.value == 'owner' or r.hostel_id %}
+  <details class="group rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+    <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3">
+      <span class="font-semibold">{{ r.title }}</span>
+      <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{{ hostels[r.hostel_id].name | hshort if r.hostel_id else 'All hostels' }}</span></summary>
+    <div class="border-t border-slate-100 px-4 py-3">
+      {% if editable %}
+      <form method="post" action="/rules" class="space-y-2">
+        <input type="hidden" name="rule_id" value="{{ r.id }}">
+        {{ ui.field("Title", "title", value=r.title, required=True) }}
+        <textarea name="body" rows="3" class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base">{{ r.body }}</textarea>
+        <button class="w-full rounded-xl bg-slate-800 py-2.5 font-bold text-white">Save</button>
+      </form>
+      {% else %}<p class="text-sm text-slate-600">{{ r.body }}</p><p class="mt-1 text-xs text-slate-400">Only the owner can change rules for all hostels.</p>{% endif %}
+    </div>
+  </details>
+  {% endfor %}
+  <details class="rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+    <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-bold text-brand-700">{{ ui.icon("plus") }} Add rule</summary>
+    <form method="post" action="/rules" class="space-y-3 border-t border-slate-100 p-4">
+      {{ hostel_select() }}
+      {{ ui.field("Title", "title", required=True, placeholder="e.g. Kitchen timing") }}
+      <textarea name="body" rows="3" class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base"></textarea>
+      <button class="w-full rounded-xl bg-brand-700 py-3 font-bold text-white">Add rule</button>
+    </form>
+  </details>
+</div>
+{% endblock %}

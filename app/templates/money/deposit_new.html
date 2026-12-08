@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Security deposit · {{ st.name }}{% endblock %}
+{% block back %}{% with href="/students/" ~ st.id %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Collect security deposit{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ st.name }}</div>{% endblock %}
+
+{% block content %}
+{% if error %}<div class="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ error }}</div>{% endif %}
+
+<div class="grid grid-cols-3 gap-2 rounded-2xl bg-white p-3 text-center shadow-card ring-1 ring-slate-900/5">
+  <div><div class="text-[11px] text-slate-500">Deposit</div><div class="font-bold tabular-nums">{{ st.security_deposit | pkr }}</div></div>
+  <div><div class="text-[11px] text-slate-500">Received</div><div class="font-bold tabular-nums text-emerald-700">{{ paid | pkr }}</div></div>
+  <div><div class="text-[11px] text-slate-500">Remaining</div><div class="font-bold tabular-nums {{ 'text-red-600' if left }}">{{ left | pkr }}</div></div>
+</div>
+
+{% if not left %}
+  <div class="mt-4">{{ ui.empty("Security deposit is fully received.") }}</div>
+{% else %}
+<form method="post" enctype="multipart/form-data" class="mt-4 space-y-5">
+  <div class="space-y-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Amount (Rs)</span>
+      <input name="amount" type="number" inputmode="numeric" min="1" max="{{ left }}" required value="{{ amount or left }}"
+             class="w-full rounded-xl border border-slate-300 px-4 py-3.5 text-3xl font-bold tabular-nums focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100"></label>
+    <div>
+      <div class="mb-1 text-sm font-semibold text-slate-700">Method</div>
+      <div class="grid grid-cols-4 gap-2">
+        {% for m in methods %}
+        <label><input type="radio" name="method" value="{{ m.value }}" class="peer sr-only" {{ 'checked' if (method or 'cash') == m.value }}>
+          <span class="block rounded-xl border border-slate-300 py-2.5 text-center text-sm font-semibold text-slate-600 peer-checked:border-brand-700 peer-checked:bg-brand-700 peer-checked:text-white">{{ {"jazzcash":"JazzCash","easypaisa":"Easypaisa","bank":"Bank","cash":"Cash"}[m.value] }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+    {{ ui.field("Reference / TXN ID (online)", "reference", value=reference, placeholder="Optional") }}
+    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Proof photo</span>
+      <input type="file" name="proof" accept="image/*" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700"></label>
+  </div>
+  <button class="w-full rounded-xl bg-brand-700 py-4 text-lg font-bold text-white shadow active:bg-brand-800">Save & get receipt</button>
+  <p class="text-center text-xs text-slate-500">Refunded at check-out after dues are cleared. Can't be edited without the owner's approval.</p>
+</form>
+{% endif %}
+{% endblock %}

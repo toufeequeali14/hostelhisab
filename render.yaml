@@ -1,0 +1,22 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repo.
+# Free plan: the app sleeps after ~15 min without visitors (first open then takes ~1 min) and the
+# disk is temporary, so every restart/deploy starts again with fresh demo data (good for demos).
+services:
+  - type: web
+    name: hostelhisab
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SESSION_HTTPS_ONLY
+        value: "true"
+      - key: ORG_NAME
+        value: IBH Boys Hostels
+      - key: HOSTEL_NAMES
+        value: IBH Boys Hostel-1,IBH Boys Hostel-2,IBH Boys Hostel-3
+      - key: OWNER_PHONE
+        value: "03001234567"
+      - key: DEFAULT_APPROVAL_LIMIT
+        value: "5000"

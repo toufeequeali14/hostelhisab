@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Add expense{% endblock %}
+{% block back %}{% with href="/expenses" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Add expense{% endblock %}
+{% block content %}
+{% if error %}<div class="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ error }}</div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="space-y-4">
+  <div class="space-y-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    {% if hostels | length > 1 %}
+    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Hostel</span>
+      <select name="hostel_id" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base">
+        {% for h in hostels %}<option value="{{ h.id }}" {{ 'selected' if h.id == hostel_id }}>{{ h.name }}</option>{% endfor %}
+      </select></label>
+    {% else %}<input type="hidden" name="hostel_id" value="{{ hostels[0].id }}">{% endif %}
+    <div>
+      <div class="mb-1 text-sm font-semibold text-slate-700">Category</div>
+      <div class="grid grid-cols-3 gap-2">
+        {% for c, label in labels.items() %}
+        <label><input type="radio" name="category" value="{{ c.value }}" class="peer sr-only" required {{ 'checked' if form.get('category') == c.value }}>
+          <span class="block rounded-xl border border-slate-300 py-2.5 text-center text-sm font-semibold text-slate-600 peer-checked:border-brand-700 peer-checked:bg-brand-700 peer-checked:text-white">{{ label }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Amount (Rs)</span>
+      <input name="amount" type="number" inputmode="numeric" min="1" required value="{{ form.get('amount', '') }}"
+             class="w-full rounded-xl border border-slate-300 px-4 py-3.5 text-3xl font-bold tabular-nums focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100">
+      <span class="mt-1 block text-xs text-slate-500">Over {{ limit | pkr }} needs the owner's approval.</span></label>
+    {{ ui.field("What for?", "description", value=form.get('description', ''), required=True, placeholder="e.g. IESCO bill, gas cylinder, cleaner salary") }}
+    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Receipt / bill photo</span>
+      <input type="file" name="receipt" accept="image/*,application/pdf" capture="environment" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700"></label>
+  </div>
+  <button class="w-full rounded-xl bg-brand-700 py-4 text-lg font-bold text-white shadow active:bg-brand-800">Save expense</button>
+  <p class="text-center text-xs text-slate-500">Saved expenses can't be edited or deleted without the owner's approval.</p>
+</form>
+{% endblock %}

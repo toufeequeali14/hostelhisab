@@ -1,0 +1,17 @@
+.git
+.idea
+.vscode
+venv
+.venv
+**/__pycache__
+**/*.pyc
+.ruff_cache
+.pytest_cache
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+uploads
+.env
+tests
+KICKOFF_PROMPT.md

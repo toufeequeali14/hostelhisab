@@ -1,0 +1,19 @@
+# secrets & local data
+.env
+*.db
+*.db-journal
+uploads/
+
+# python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# IDE
+.idea/
+.vscode/
+*.db-wal
+*.db-shm

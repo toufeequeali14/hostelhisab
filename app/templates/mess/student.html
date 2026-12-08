@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Mess menu · {{ app_name }}{% endblock %}
+{% block back %}{% with href="/student" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Mess menu{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ hostel.name }}</div>{% endblock %}
+{% block content %}
+<div class="mb-3 grid grid-cols-3 gap-2 text-center text-[11px] text-slate-500">
+  {% for m in meals %}<div class="rounded-xl bg-white py-2 ring-1 ring-slate-200"><div class="font-bold text-slate-700">{{ meal_labels[m] }}</div>{{ meal_times[m] }}</div>{% endfor %}
+</div>
+{% include "mess/_week.html" %}
+{% endblock %}

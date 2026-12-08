@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Fees {{ month | month }} · {{ app_name }}{% endblock %}
+{% block heading %}Fees · {{ month | month }}{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{% if selected %}{{ chip_hostels | selectattr("id", "equalto", selected) | map(attribute="name") | first }}{% else %}All hostels{% endif %} · who has paid</div>{% endblock %}
+
+{% block content %}
+{{ ui.hostel_chips(chip_hostels, selected, "/fees", "&month=" ~ month ~ "&status=" ~ status) }}
+
+{# Month picker #}
+{% if months | length > 1 %}
+<div class="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4">
+  {% for m in months %}
+  <a href="/fees?month={{ m }}&status={{ status }}" class="shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold {{ 'bg-slate-800 text-white' if m == month else 'bg-white text-slate-600 ring-1 ring-slate-200' }}">{{ m | month }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{# Totals #}
+<div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+  <div class="flex items-end justify-between gap-3">
+    <div>
+      <div class="text-xs font-medium text-slate-500">Collected</div>
+      <div class="text-2xl font-extrabold tabular-nums text-slate-900">{{ tot.collected | pkr }}</div>
+    </div>
+    <div class="text-right">
+      <div class="text-xs font-medium text-slate-500">Still to collect</div>
+      <div class="text-lg font-bold tabular-nums {{ 'text-red-600' if tot.outstanding else 'text-emerald-600' }}">{{ tot.outstanding | pkr }}</div>
+    </div>
+  </div>
+  <div class="mt-3">{{ ui.progress(tot.pct) }}</div>
+  <div class="mt-1.5 flex justify-between text-xs text-slate-500"><span>{{ tot.pct }}% of {{ tot.expected | pkr }}</span><span>{{ counts.all }} students</span></div>
+</div>
+
+{# Status filter #}
+<div class="mt-3">
+{{ ui.filter_tabs([("all", "All", counts.all, "slate"), ("paid", "Paid", counts.paid, "green"),
+                   ("partial", "Partial", counts.partial, "amber"), ("unpaid", "Unpaid", counts.unpaid, "red")],
+                  status, "/fees", "&month=" ~ month) }}
+</div>
+
+{# Search within the list (client-side) #}
+<label class="relative mt-3 block">
+  <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">{{ ui.icon("search", "h-5 w-5") }}</span>
+  <input id="fee-search" type="search" placeholder="Search name or room" autocomplete="off"
+         class="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-3 text-base focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100">
+</label>
+
+<div id="fee-rows" class="mt-3 space-y-2">
+  {% for r in rows %}
+  <div class="fee-row rounded-2xl bg-white p-3 shadow-card ring-1 {{ 'ring-red-200' if r.overdue else 'ring-slate-900/5' }}"
+       data-q="{{ (r.st.name ~ ' ' ~ (r.room.number if r.room else '') ~ ' ' ~ r.hostel.name) | lower }}">
+    <div class="flex items-center gap-3">
+      <a href="/students/{{ r.st.id }}" class="flex min-w-0 flex-1 items-center gap-3">
+        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold
+          {{ 'bg-emerald-50 text-emerald-700' if r.state == 'paid' else 'bg-amber-50 text-amber-800' if r.state == 'partial' else 'bg-red-50 text-red-700' }}">{{ r.room.number if r.room else '–' }}</span>
+        <span class="min-w-0">
+          <span class="block truncate font-semibold text-slate-900">{{ r.st.name }}</span>
+          <span class="block truncate text-xs text-slate-500">
+            {% if multi %}{{ r.hostel.name | hshort }} · {% endif %}
+            {% if r.state == 'paid' %}{{ r.paid | pkr }} received
+            {% elif r.state == 'partial' %}{{ r.paid | pkr }} of {{ r.total | pkr }}
+            {% else %}{{ r.total | pkr }} due{% endif %}
+            {% if r.overdue %}<span class="font-semibold text-red-600"> · overdue</span>{% endif %}
+          </span>
+        </span>
+      </a>
+      <div class="shrink-0 text-right">
+        {% if r.balance %}<div class="text-sm font-bold tabular-nums text-red-600">{{ r.balance | pkr }}</div>{% endif %}
+        {{ ui.badge(r.state) }}
+      </div>
+    </div>
+    {% if r.balance %}
+    <div class="mt-2 grid grid-cols-2 gap-2">
+      <a href="{{ r.wa }}" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366]/10 py-2 text-sm font-bold text-[#128C4B] active:bg-[#25D366]/20">{{ ui.icon("whatsapp", "h-4 w-4") }} Reminder</a>
+      <a href="/students/{{ r.st.id }}/pay?invoice_id={{ r.inv.id }}" class="flex items-center justify-center gap-1.5 rounded-xl bg-brand-50 py-2 text-sm font-bold text-brand-700 active:bg-brand-100">{{ ui.icon("wallet", "h-4 w-4") }} Record fee</a>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  {{ ui.empty("Nobody in this list." if counts.all else "No invoices for this month yet.") }}
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const box = document.getElementById('fee-search');
+    const rows = document.querySelectorAll('.fee-row');
+    box.addEventListener('input', () => {
+      const q = box.value.trim().toLowerCase();
+      rows.forEach((r) => { r.style.display = !q || r.dataset.q.includes(q) ? '' : 'none'; });
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Security deposits · {{ app_name }}{% endblock %}
+{% block back %}{% with href="/more" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Security deposits{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{% if selected %}{{ chip_hostels | selectattr("id", "equalto", selected) | map(attribute="name") | first }}{% else %}All hostels{% endif %} · refundable at check-out</div>{% endblock %}
+
+{% block content %}
+{{ ui.hostel_chips(chip_hostels, selected, "/deposits", "&status=" ~ status) }}
+
+<div class="grid grid-cols-2 gap-3">
+  <div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <div class="flex items-center gap-2"><span class="grid h-8 w-8 place-items-center rounded-xl bg-brand-50 text-brand-700">{{ ui.icon("shield", "h-4 w-4") }}</span><span class="text-[13px] font-medium text-slate-500">Held</span></div>
+    <div class="mt-2 text-[22px] font-bold leading-none tabular-nums text-slate-900">{{ tot.held | pkr }}</div>
+    <div class="mt-1.5 text-xs text-slate-500">{{ counts.collected }} fully paid</div>
+  </div>
+  <div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <div class="flex items-center gap-2"><span class="grid h-8 w-8 place-items-center rounded-xl bg-red-50 text-red-600">{{ ui.icon("alert", "h-4 w-4") }}</span><span class="text-[13px] font-medium text-slate-500">Not received</span></div>
+    <div class="mt-2 text-[22px] font-bold leading-none tabular-nums {{ 'text-red-600' if tot.pending else 'text-slate-900' }}">{{ tot.pending | pkr }}</div>
+    <div class="mt-1.5 text-xs text-slate-500">{{ counts.pending + counts.partial }} students</div>
+  </div>
+</div>
+
+<div class="mt-3">
+{{ ui.filter_tabs([("all", "All", counts.all, "slate"), ("collected", "Paid", counts.collected, "green"),
+                   ("partial", "Partial", counts.partial, "amber"), ("pending", "Not paid", counts.pending, "red")],
+                  status, "/deposits") }}
+</div>
+
+<div class="mt-3 space-y-2">
+  {% for r in rows %}
+  <div class="rounded-2xl bg-white p-3 shadow-card ring-1 ring-slate-900/5">
+    <div class="flex items-center gap-3">
+      <a href="/students/{{ r.st.id }}" class="flex min-w-0 flex-1 items-center gap-3">
+        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold
+          {{ 'bg-emerald-50 text-emerald-700' if r.state == 'collected' else 'bg-amber-50 text-amber-800' if r.state == 'partial' else 'bg-red-50 text-red-700' }}">{{ r.room.number if r.room else '–' }}</span>
+        <span class="min-w-0">
+          <span class="block truncate font-semibold text-slate-900">{{ r.st.name }}</span>
+          <span class="block truncate text-xs text-slate-500">{% if multi %}{{ r.hostel.name | hshort }} · {% endif %}{{ r.paid | pkr }} of {{ r.st.security_deposit | pkr }}</span>
+        </span>
+      </a>
+      <div class="shrink-0 text-right">
+        {% if r.left %}<div class="text-sm font-bold tabular-nums text-red-600">{{ r.left | pkr }}</div>{% endif %}
+        {{ ui.badge(r.state) }}
+      </div>
+    </div>
+    {% if r.left %}
+    <div class="mt-2 grid grid-cols-2 gap-2">
+      <a href="{{ r.wa }}" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366]/10 py-2 text-sm font-bold text-[#128C4B] active:bg-[#25D366]/20">{{ ui.icon("whatsapp", "h-4 w-4") }} Reminder</a>
+      <a href="/students/{{ r.st.id }}/deposit" class="flex items-center justify-center gap-1.5 rounded-xl bg-brand-50 py-2 text-sm font-bold text-brand-700 active:bg-brand-100">{{ ui.icon("shield", "h-4 w-4") }} Collect</a>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  {{ ui.empty("Nobody in this list.") }}
+  {% endfor %}
+</div>
+{% endblock %}

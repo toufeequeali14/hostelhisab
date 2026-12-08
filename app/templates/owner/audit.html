@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Audit log{% endblock %}
+{% block heading %}Audit log{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">Every action, permanently recorded. Can't be edited.</div>{% endblock %}
+
+{% block content %}
+<form method="get" class="grid grid-cols-2 gap-2 text-sm">
+  <select name="hostel_id" onchange="this.form.submit()" class="rounded-xl border border-slate-300 bg-white px-3 py-2.5">
+    <option value="">All hostels</option>
+    {% for h in hostels %}<option value="{{ h.id }}" {{ 'selected' if f.hostel_id == h.id }}>{{ h.name }}</option>{% endfor %}
+  </select>
+  <select name="actor_id" onchange="this.form.submit()" class="rounded-xl border border-slate-300 bg-white px-3 py-2.5">
+    <option value="">Everyone</option>
+    {% for u in staff %}<option value="{{ u.id }}" {{ 'selected' if f.actor_id == u.id }}>{{ u.name }} ({{ u.role.value }})</option>{% endfor %}
+  </select>
+  <select name="action" onchange="this.form.submit()" class="rounded-xl border border-slate-300 bg-white px-3 py-2.5">
+    <option value="">All actions</option>
+    {% for k, v in labels.items() %}<option value="{{ k }}" {{ 'selected' if f.action == k }}>{{ v }}</option>{% endfor %}
+  </select>
+  <select name="entity" onchange="this.form.submit()" class="rounded-xl border border-slate-300 bg-white px-3 py-2.5">
+    <option value="">All records</option>
+    {% for k, v in [("payment","Payments"),("editrequest","Edit requests"),("expense","Expenses"),("student","Students"),("paymentcomplaint","Complaints"),("maintenanceticket","Repairs"),("user","Logins")] %}
+    <option value="{{ k }}" {{ 'selected' if f.entity == k }}>{{ v }}</option>{% endfor %}
+  </select>
+  <input type="date" name="start" value="{{ f.start or '' }}" onchange="this.form.submit()" class="rounded-xl border border-slate-300 bg-white px-3 py-2" aria-label="From">
+  <input type="date" name="end" value="{{ f.end or '' }}" onchange="this.form.submit()" class="rounded-xl border border-slate-300 bg-white px-3 py-2" aria-label="To">
+</form>
+{% if f.hostel_id or f.actor_id or f.action or f.entity or f.start or f.end %}<a href="/owner/audit" class="mt-2 inline-block text-sm font-semibold text-brand-700">Clear filters</a>{% endif %}
+
+{% set tone = {"approve":"bg-emerald-500","resolve":"bg-emerald-500","reject":"bg-slate-400","request_edit":"bg-amber-500",
+               "update":"bg-amber-500","soft_delete":"bg-red-500","create":"bg-sky-500","checkout":"bg-slate-500"} %}
+<ol class="relative mt-4 space-y-2">
+  {% for r in rows %}
+  {% set a = actors.get(r.actor_user_id) %}
+  {% set changed = [] %}
+  {% if r.before and r.after %}{% for k, v in r.after.items() %}{% if r.before.get(k) != v and k not in ('created_at',) %}{% set _ = changed.append(k) %}{% endif %}{% endfor %}{% endif %}
+  <li class="rounded-2xl bg-white p-3 shadow-card ring-1 ring-slate-900/5">
+    <details>
+      <summary class="flex cursor-pointer list-none items-start gap-3">
+        <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full {{ tone.get(r.action, 'bg-slate-300') }}"></span>
+        <div class="min-w-0 flex-1">
+          <div class="text-sm"><b>{{ a.name if a else 'System' }}</b> <span class="text-slate-600">{{ labels.get(r.action, r.action) | lower }}</span>
+            <b>{{ r.entity_type | replace('paymentcomplaint', 'complaint') | replace('maintenanceticket', 'repair') | replace('editrequest', 'edit request') | replace('feeinvoice', 'invoices') }}{% if r.entity_id %} #{{ r.entity_id }}{% endif %}</b>
+            {% if r.entity_type == 'payment' and r.after and r.after.amount is defined %}<span class="tabular-nums text-slate-700">· {{ r.after.amount | pkr }}</span>{% endif %}
+          </div>
+          {% if changed %}<div class="mt-0.5 text-xs font-semibold text-amber-700">
+            {% for k in changed %}{{ k }}: {{ r.before[k] }} → {{ r.after[k] }}{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+          <div class="mt-0.5 text-xs text-slate-400">{{ r.created_at | dt }}{% if r.hostel_id %} · {{ hostel_map[r.hostel_id].name }}{% endif %}{% if a %} · {{ a.role.value }}{% endif %}</div>
+        </div>
+      </summary>
+      {% if r.after or r.before %}
+      <div class="mt-2 grid gap-2 text-[11px]">
+        {% if r.before %}<div><div class="font-semibold text-slate-500">Before</div><pre class="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-slate-50 p-2 text-slate-600">{{ r.before | tojson(indent=1) }}</pre></div>{% endif %}
+        {% if r.after %}<div><div class="font-semibold text-slate-500">After</div><pre class="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-slate-50 p-2 text-slate-600">{{ r.after | tojson(indent=1) }}</pre></div>{% endif %}
+      </div>
+      {% endif %}
+    </details>
+  </li>
+  {% else %}
+  {{ ui.empty("No entries match these filters") }}
+  {% endfor %}
+</ol>
+
+<div class="mt-4 flex justify-between">
+  {% if page > 1 %}<a href="?{{ request.query_params | string | replace('page=' ~ page, '') }}&page={{ page - 1 }}" class="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold ring-1 ring-slate-200">← Newer</a>{% else %}<span></span>{% endif %}
+  {% if has_more %}<a href="?{{ request.query_params | string | replace('page=' ~ page, '') }}&page={{ page + 1 }}" class="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold ring-1 ring-slate-200">Older →</a>{% endif %}
+</div>
+{% endblock %}

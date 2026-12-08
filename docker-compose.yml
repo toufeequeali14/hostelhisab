@@ -1,0 +1,21 @@
+# Start:  docker compose up --build        then open http://localhost:8000
+# Phone:  http://<this PC's Wi-Fi IP>:8000  (same Wi-Fi; see README "Open on your phone")
+# Fresh demo data:  docker compose exec web python -m app.seed --reset   (then restart)
+services:
+  web:
+    build: .
+    container_name: hostelhisab
+    ports:
+      - "0.0.0.0:8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: sqlite:////data/hostel.db
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - hostel-data:/data
+    restart: unless-stopped
+
+volumes:
+  hostel-data:
