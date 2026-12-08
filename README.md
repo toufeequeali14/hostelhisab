@@ -4,6 +4,11 @@ Hostel fee, payment and records app for hostel owners. The owner sees everything
 
 Stack: FastAPI · SQLModel · Alembic · Jinja2 + HTMX + Tailwind (CDN) · PWA. See `CLAUDE.md` for the full spec.
 
+## Live demo
+
+**https://hostelhisab-production.up.railway.app** (Railway; opens on any phone, HTTPS, "Add to Home Screen" works).
+Deploys automatically when `main` is pushed to GitHub. Each deploy/restart starts with fresh demo data.
+
 ## Quick start with Docker (recommended)
 
 ```powershell
