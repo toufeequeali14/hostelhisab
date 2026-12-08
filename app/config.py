@@ -24,6 +24,10 @@ class Settings(BaseSettings):
 
     groq_api_key: str = ""
 
+    # Demo only: show the seeded logins (with password) on the login page as tap-to-login buttons.
+    # Turn OFF (DEMO_LOGINS=false) before any real hostel uses the app.
+    demo_logins: bool = True
+
     # Session cookie: secure only when served over HTTPS (production).
     session_https_only: bool = False
 

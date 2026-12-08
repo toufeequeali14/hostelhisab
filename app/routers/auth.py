@@ -3,8 +3,9 @@ from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
 
 from app.auth import get_optional_user, home_path, login_user, logout_user, verify_password
+from app.config import get_settings
 from app.db import get_session
-from app.models import User
+from app.models import Organization, User
 from app.services import audit
 from app.services.notifications import normalize_pk_phone
 from app.templating import render
@@ -18,10 +19,18 @@ def root(user: User | None = Depends(get_optional_user)):
 
 
 @router.get("/login")
-def login_form(request: Request, user: User | None = Depends(get_optional_user)):
+def login_form(request: Request, user: User | None = Depends(get_optional_user),
+               session: Session = Depends(get_session)):
     if user:
         return RedirectResponse(home_path(user), status_code=303)
-    return render(request, "login.html")
+    return render(request, "login.html", {"demo": _demo_logins(session)})
+
+
+def _demo_logins(session: Session) -> list[dict]:
+    if not get_settings().demo_logins:
+        return []
+    org = session.exec(select(Organization).order_by(Organization.id)).first()
+    return (org.settings or {}).get("demo_logins", []) if org else []
 
 
 @router.post("/login")
@@ -40,7 +49,7 @@ def login(
         return render(
             request,
             "login.html",
-            {"error": "Phone number ya password ghalat hai.", "phone": phone},
+            {"error": "Phone number ya password ghalat hai.", "phone": phone, "demo": _demo_logins(session)},
             status_code=400,
         )
 

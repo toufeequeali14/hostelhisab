@@ -532,6 +532,13 @@ def seed(session: Session) -> list[tuple[str, str, str]]:  # noqa: C901 (demo da
                body="Sunday 10am-2pm water supply band rahegi. Pehle se pani store kar lein.",
                created_at=_at(today - timedelta(days=1))),
     ])
+    # Shown as tap-to-login buttons on the login page while DEMO_LOGINS is on (demo deployments only).
+    order = {"Owner": 0, "Manager": 1, "Student": 2}
+    org.settings = {**org.settings, "demo_logins": [
+        {"role": role, "name": name, "password": DEMO_PASSWORD,
+         "phone": (lambda d: f"0{d[2:5]}-{d[5:]}")(normalize_pk_phone(phone))}
+        for role, name, phone in sorted(logins, key=lambda r: order[r[0].split()[0]])]}
+    session.add(org)
     session.commit()
     return logins
 
