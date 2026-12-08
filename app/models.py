@@ -203,6 +203,7 @@ class Payment(SQLModel, table=True):
     reference: str = ""
     proof_image: str | None = None
     received_by_user_id: int = Field(foreign_key="user.id")
+    paid_by: str = ""  # who handed over the money, e.g. "Father - Muhammad Aslam"; "" = the student
     deleted_at: datetime | None = None  # voided only via an approved EditRequest
     created_at: datetime = Field(default_factory=utcnow, index=True)
 
@@ -336,3 +337,31 @@ class MessMenu(SQLModel, table=True):
     items: str = ""
     updated_by: int | None = Field(default=None, foreign_key="user.id")
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class OnlinePaymentStatus(StrEnum):
+    pending = "pending"
+    verified = "verified"
+    rejected = "rejected"
+
+
+class OnlinePayment(SQLModel, table=True):
+    """A student says "I sent money to the owner's JazzCash/Easypaisa/bank". Becomes a real Payment only after
+    the OWNER verifies it against his own account (managers never touch this money)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    organization_id: int = Field(foreign_key="organization.id", index=True)
+    hostel_id: int = Field(foreign_key="hostel.id", index=True)
+    student_id: int = Field(foreign_key="student.id", index=True)
+    invoice_id: int = Field(foreign_key="feeinvoice.id", index=True)
+    amount: int
+    method: PaymentMethod
+    account: str = ""  # the owner's account number the student sent to
+    reference: str = ""  # TXN ID
+    screenshot: str | None = None
+    status: OnlinePaymentStatus = Field(default=OnlinePaymentStatus.pending, index=True)
+    note: str = ""  # owner's reason when rejecting
+    payment_id: int | None = Field(default=None, foreign_key="payment.id")
+    decided_by: int | None = Field(default=None, foreign_key="user.id")
+    decided_at: datetime | None = None
+    created_at: datetime = Field(default_factory=utcnow, index=True)

@@ -31,6 +31,7 @@
         {% endfor %}
       </div>
     </div>
+    {% include "staff/_paid_by.html" %}
     {{ ui.field("Reference / TXN ID (online)", "reference", value=reference, placeholder="Optional") }}
     <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Proof photo</span>
       <input type="file" name="proof" accept="image/*" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700"></label>

@@ -57,6 +57,13 @@ def fees_list(request: Request, month: str = "", status: str = "all", h: str | N
         .join(Room, Room.id == Student.room_id, isouter=True)
         .where(FeeInvoice.hostel_id.in_(ids), FeeInvoice.month == month, Student.deleted_at.is_(None))).all()
     hostels = _hostels(session, ids)
+    pays_by_inv: dict[int, list[Payment]] = {}
+    for p in session.exec(select(Payment).where(Payment.invoice_id.in_([inv.id for inv, _, _ in raw]),
+                                                Payment.deleted_at.is_(None)).order_by(Payment.created_at)):
+        pays_by_inv.setdefault(p.invoice_id, []).append(p)
+    receivers = dict(session.exec(select(User.id, User.name).where(
+        User.id.in_(list({p.received_by_user_id for ps in pays_by_inv.values() for p in ps})))).all()) \
+        if pays_by_inv else {}
     today = fees.today_pkt()
     rows, counts = [], {"all": 0, "paid": 0, "partial": 0, "unpaid": 0}
     tot = {"expected": 0, "collected": 0, "outstanding": 0}
@@ -76,6 +83,8 @@ def fees_list(request: Request, month: str = "", status: str = "all", h: str | N
             "inv": inv, "st": st, "room": room, "hostel": hostels[st.hostel_id], "total": total, "paid": paid,
             "balance": bal, "state": state, "overdue": bal > 0 and inv.due_date < today,
             "wa": fees.reminder_whatsapp(st, hostels[st.hostel_id], bal, 1) if bal else None,
+            "pays": [{"p": p, "by": fees.paid_by_label(p, st), "receiver": receivers.get(p.received_by_user_id, "-")}
+                     for p in pays_by_inv.get(inv.id, [])],
         })
     rows.sort(key=lambda r: (STATUS_ORDER[r["state"]], not r["overdue"], r["hostel"].id,
                              r["room"].number if r["room"] else "", r["st"].name))
@@ -142,7 +151,7 @@ def deposit_form(student_id: int, request: Request, user: User = Depends(require
 def deposit_create(
     student_id: int, request: Request, amount: int = Form(...),
     method: PaymentMethod = Form(PaymentMethod.cash), reference: str = Form(""),
-    proof: UploadFile | None = File(None),
+    paid_by: str = Form(""), proof: UploadFile | None = File(None),
     user: User = Depends(require_staff), session: Session = Depends(get_session),
 ):
     st = get_student_or_403(session, user, student_id)
@@ -151,12 +160,13 @@ def deposit_create(
             raise ValueError("Student has checked out")
         proof_key = storage.save(proof, "payments") if proof and proof.filename else None
         p = fees.record_deposit(session, actor=user, student=st, amount=amount, method=method,
-                                reference=reference.strip(), proof_image=proof_key)
+                                reference=reference.strip(), proof_image=proof_key, paid_by=paid_by)
     except ValueError as e:
         session.rollback()
         paid = fees.deposits_paid(session, [st.id]).get(st.id, 0)
         return render(request, "money/deposit_new.html", {
             "st": st, "paid": paid, "left": max(st.security_deposit - paid, 0), "methods": list(PaymentMethod),
-            "error": str(e), "amount": amount, "method": method.value, "reference": reference}, status_code=400)
+            "error": str(e), "amount": amount, "method": method.value, "reference": reference,
+            "paid_by": paid_by}, status_code=400)
     session.commit()
     return RedirectResponse(f"/payments/{p.id}/receipt?new=1", status_code=303)

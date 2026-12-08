@@ -75,6 +75,8 @@ Password for all: **`demo1234`**. You can type phone numbers with or without das
 6. **Repair Rs 8,000** is already waiting in Approvals (AC compressor, Hostel-2). For the full flow live: as the manager, **Repairs → Report problem** → assign worker → *Time in* (take a before photo) → *Time out* with parts + labour over Rs 5,000, after photo and bill photo → owner sees it in **Approvals** with the photos. Only the student who reported it, or the owner, can mark it fixed.
 7. **Student confirms a repair.** Student 0333-5000001 sees **"Kya theek ho gaya?"** for their fan repair, so the manager can't close a job that isn't really fixed.
 8. **Daily report.** **More → Daily report** shows today's cash, online and expenses per hostel. **Send report on WhatsApp**.
+9. **Pay online (student).** Student 0333-5000001 → **Pay now** → month, the owner's JazzCash / Easypaisa / bank (Copy button) → type 15000 (shows "Partial: Rs 2,000 will still be due") → TXN ID → Send. Owner → **Approvals → Online payments to verify** → **Paise aa gaye** → receipt + WhatsApp. The month now shows **Partial** by itself.
+10. **When and who paid.** Owner → **Fees → Paid** → tap "1 payment · last …" on any row: date and time, method, **paid by** (e.g. Father - …), received by, receipt.
 
 ## Tests & lint
 

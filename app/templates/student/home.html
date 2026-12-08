@@ -24,6 +24,26 @@
   {% endif %}
 </div>
 
+{# Pay online: fee is fixed, the student only types how much he sent #}
+{% if balance and accounts %}
+<a href="/student/pay" class="mt-4 flex items-center gap-4 rounded-2xl bg-brand-700 p-4 text-white shadow-card active:scale-[.99] transition">
+  <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/15">{{ ui.icon("wallet", "h-6 w-6") }}</span>
+  <span class="min-w-0 flex-1">
+    <span class="block text-lg font-extrabold">Fee jama karein · Pay now</span>
+    <span class="block text-sm text-white/80">JazzCash · Easypaisa · Bank, straight to the owner</span>
+  </span>
+  {{ ui.icon("chevron", "h-5 w-5 text-white/70") }}
+</a>
+{% endif %}
+{% for o in online if o.status.value != 'verified' or loop.index == 1 %}
+<div class="mt-2 flex items-center gap-3 rounded-2xl px-4 py-3 text-sm ring-1
+  {{ 'bg-amber-50 ring-amber-200 text-amber-900' if o.status.value == 'pending' else 'bg-red-50 ring-red-200 text-red-900' if o.status.value == 'rejected' else 'bg-emerald-50 ring-emerald-200 text-emerald-900' }}">
+  {{ ui.icon("clock" if o.status.value == 'pending' else "alert" if o.status.value == 'rejected' else "check", "h-5 w-5 shrink-0") }}
+  <span class="min-w-0 flex-1"><b class="tabular-nums">{{ o.amount | pkr }}</b> {{ o.method.value | capitalize }} · {{ o.created_at | dt('%d %b') }}:
+    {% if o.status.value == 'pending' %}waiting for owner to verify{% elif o.status.value == 'rejected' %}not found by owner{% if o.note %} ("{{ o.note }}"){% endif %}{% else %}verified, receipt issued{% endif %}</span>
+</div>
+{% endfor %}
+
 {# The key button #}
 <a href="/student/complaint" class="mt-4 flex items-center gap-4 rounded-2xl bg-white p-4 shadow-card ring-2 {{ 'ring-red-500' if balance else 'ring-slate-200' }} active:scale-[.99] transition">
   <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl {{ 'bg-red-600 text-white' if balance else 'bg-slate-100 text-slate-600' }}">{{ ui.icon("receipt", "h-6 w-6") }}</span>
@@ -131,7 +151,7 @@
     <div class="font-mono text-sm tabular-nums text-slate-700 break-all">{{ a.number }}</div>
   </div>
   {% endfor %}
-  <p class="px-1 text-xs text-slate-500">Send only to these accounts. After paying, show the screenshot to the manager.</p>
+  <p class="px-1 text-xs text-slate-500">Send only to these accounts, then tap <b>Pay now</b> above and add the TXN ID / screenshot.</p>
 </div>
 {% endif %}
 

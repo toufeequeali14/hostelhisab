@@ -181,4 +181,6 @@ def pending_approvals_count(session: Session, org_id: int) -> int:
     mt = session.exec(select(func.count(MaintenanceTicket.id)).where(
         MaintenanceTicket.organization_id == org_id,
         MaintenanceTicket.approval_status == ApprovalStatus.pending)).one()
-    return er + ex + mt
+    from app.services.online import pending_count
+
+    return er + ex + mt + pending_count(session, org_id)

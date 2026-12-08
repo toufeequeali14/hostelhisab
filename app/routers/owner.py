@@ -17,6 +17,8 @@ from app.models import (
     FeeInvoice,
     Hostel,
     MaintenanceTicket,
+    OnlinePayment,
+    OnlinePaymentStatus,
     Payment,
     PaymentComplaint,
     RequestStatus,
@@ -26,7 +28,7 @@ from app.models import (
     Worker,
 )
 from app.scoping import allowed_hostel_ids, pick_hostels
-from app.services import approvals, fees, metrics
+from app.services import approvals, fees, metrics, online
 from app.services.flash import flash
 from app.services.notifications import whatsapp_link
 from app.templating import PKT, pkr, render
@@ -162,7 +164,16 @@ def _approval_items(session: Session, user: User) -> dict:
         MaintenanceTicket.approval_status == ApprovalStatus.pending)).all()
     workers = {w.id: w for w in session.exec(select(Worker).where(Worker.organization_id == org))}
     rooms = {r.id: r for r in session.exec(select(Room).where(Room.organization_id == org))}
-    return {"edits": edits, "expenses": expenses, "tickets": tickets, "hostels": hostels, "users": users,
+    onl = []
+    for op in session.exec(select(OnlinePayment).where(OnlinePayment.organization_id == org,
+                                                       OnlinePayment.status == OnlinePaymentStatus.pending)
+                           .order_by(OnlinePayment.created_at)):
+        inv = session.get(FeeInvoice, op.invoice_id)
+        left = fees.invoice_total(inv) - fees.invoice_paid(session, inv.id)
+        onl.append({"op": op, "st": session.get(Student, op.student_id), "inv": inv, "left": left,
+                    "after": left - op.amount})
+    return {"edits": edits, "expenses": expenses, "tickets": tickets, "online": onl,
+            "hostels": hostels, "users": users,
             "workers": workers, "rooms": rooms,
             "limit": approvals.approval_limit(session, org)}
 
@@ -182,6 +193,21 @@ def approvals_decide(kind: str, obj_id: int, request: Request, decision: str = F
     elif kind == "expense":
         approvals.decide_expense(session, actor=user, expense=_own(session.get(Expense, obj_id), user),
                                  approve=approve)
+    elif kind == "online":
+        op = _own(session.get(OnlinePayment, obj_id), user)
+        try:
+            p = online.decide(session, actor=user, op=op, approve=approve)
+        except ValueError as e:
+            session.rollback()
+            flash(request, str(e), "error")
+            return RedirectResponse("/owner/approvals", status_code=303)
+        session.commit()
+        wa = fees.receipt_whatsapp(session, p) if p else None
+        if request.headers.get("HX-Request"):
+            return render(request, "owner/_decided.html", {"approve": approve, "wa": wa,
+                                                           "receipt": f"/payments/{p.id}/receipt" if p else None})
+        flash(request, "Verified: receipt created" if approve else "Rejected")
+        return RedirectResponse(f"/payments/{p.id}/receipt?new=1" if p else "/owner/approvals", status_code=303)
     elif kind == "ticket":
         approvals.decide_ticket(session, actor=user, ticket=_own(session.get(MaintenanceTicket, obj_id), user),
                                 approve=approve)

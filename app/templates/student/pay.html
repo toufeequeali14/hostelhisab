@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Pay fee{% endblock %}
+{% block back %}{% with href="/student" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}Pay fee online{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">Straight to the owner's account</div>{% endblock %}
+
+{% block content %}
+{% if error %}<div class="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ error }}</div>{% endif %}
+{% if not open_invs %}
+  {{ ui.empty("Koi fee baqi nahi. All fees are paid. Shukriya!") }}
+{% elif not accounts %}
+  {{ ui.empty("Online payment is not set up yet. Please pay the manager in cash and take a receipt.") }}
+{% else %}
+<form method="post" enctype="multipart/form-data" class="space-y-4">
+
+  {# 1. Which month (fee is fixed; nothing to choose about full / partial) #}
+  <div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <div class="mb-2 text-sm font-semibold text-slate-700">1 · Month</div>
+    <div class="space-y-2">
+      {% for i in open_invs %}
+      <label class="flex items-center justify-between rounded-xl border border-slate-200 p-3 {{ 'cursor-pointer has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:checked]:ring-2 has-[:checked]:ring-brand-100' if i.payable else 'opacity-60' }}">
+        <span class="flex items-center gap-3">
+          <input type="radio" name="invoice_id" value="{{ i.inv.id }}" data-payable="{{ i.payable }}" {{ 'checked' if i.inv.id == selected }} {{ 'disabled' if not i.payable }} class="h-5 w-5 accent-brand-700" required>
+          <span><span class="block font-semibold">{{ i.label }}</span>
+            <span class="text-xs text-slate-500">Fee {{ (i.paid + i.balance) | pkr }}{% if i.paid %} · {{ i.paid | pkr }} paid{% endif %}{% if i.pending %} · {{ i.pending | pkr }} waiting for owner{% endif %}</span></span>
+        </span>
+        <span class="text-right"><span class="block font-bold tabular-nums text-red-600">{{ i.payable | pkr }}</span><span class="text-[11px] text-slate-400">to pay</span></span>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+
+  {# 2. Where to send #}
+  <div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <div class="mb-2 text-sm font-semibold text-slate-700">2 · Send money to</div>
+    <div class="space-y-2">
+      {% for a in accounts %}
+      <label class="block cursor-pointer rounded-xl border border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:checked]:ring-2 has-[:checked]:ring-brand-100">
+        <span class="flex items-start gap-3">
+          <input type="radio" name="method" value="{{ a.method }}" {{ 'checked' if (method or accounts[0].method) == a.method }} class="mt-1 h-5 w-5 accent-brand-700" required>
+          <span class="min-w-0 flex-1">
+            <span class="block text-xs font-bold uppercase tracking-wide text-slate-500">{{ labels[a.method] }}</span>
+            <span class="block font-semibold">{{ a.title }}</span>
+            <span class="flex items-center gap-2"><span class="break-all font-mono text-base font-bold tabular-nums text-slate-900">{{ a.number }}</span>
+              <button type="button" data-copy="{{ a.number }}" class="copy shrink-0 rounded-lg bg-white px-2 py-1 text-xs font-bold text-brand-700 ring-1 ring-brand-200">Copy</button></span>
+          </span>
+        </span>
+      </label>
+      {% endfor %}
+    </div>
+    <p class="mt-2 text-xs text-slate-500">Open your JazzCash / Easypaisa / bank app, send the money to this account, then come back here.</p>
+  </div>
+
+  {# 3. How much + proof #}
+  <div class="space-y-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
+    <div class="text-sm font-semibold text-slate-700">3 · How much did you send?</div>
+    <label class="block">
+      <input id="amount" name="amount" type="number" inputmode="numeric" min="1" required value="{{ amount or '' }}"
+             class="w-full rounded-xl border border-slate-300 px-4 py-3.5 text-3xl font-bold tabular-nums focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100">
+      <span id="amount-hint" class="mt-1 block text-sm font-semibold text-slate-600"></span>
+    </label>
+    {{ ui.field("TXN ID (from the SMS / app)", "reference", value=reference, placeholder="e.g. 0123456789") }}
+    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Screenshot of payment</span>
+      <input type="file" name="screenshot" accept="image/*" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700">
+      <span class="mt-1 block text-xs text-slate-500">TXN ID or screenshot is required.</span></label>
+  </div>
+
+  <button class="w-full rounded-xl bg-brand-700 py-4 text-lg font-bold text-white shadow active:bg-brand-800">Send to owner for verification</button>
+  <p class="text-center text-xs text-slate-500">The owner checks his account and verifies. You get a receipt after that.</p>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const amt = document.getElementById('amount'), hint = document.getElementById('amount-hint');
+    if (!amt) return;
+    const fmt = (n) => 'Rs ' + Number(n).toLocaleString('en-PK');
+    const sel = () => document.querySelector('input[name=invoice_id]:checked');
+    const show = () => {
+      const r = sel(); if (!r) return;
+      const max = +r.dataset.payable, v = +amt.value || 0;
+      amt.max = max;
+      hint.className = 'mt-1 block text-sm font-semibold ' + (v > max ? 'text-red-600' : v === max ? 'text-emerald-700' : 'text-amber-700');
+      hint.textContent = !v ? '' : v > max ? `More than ${fmt(max)}` : v === max ? 'Full fee: month will show PAID' :
+        `Partial: ${fmt(max - v)} will still be due`;
+    };
+    const fill = () => { const r = sel(); if (r && !amt.dataset.touched) amt.value = r.dataset.payable; show(); };
+    amt.addEventListener('input', () => { amt.dataset.touched = '1'; show(); });
+    document.querySelectorAll('input[name=invoice_id]').forEach((r) => r.addEventListener('change', () => { delete amt.dataset.touched; fill(); }));
+    if (!amt.value) fill(); else show();
+    document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', (e) => {
+      e.preventDefault(); navigator.clipboard?.writeText(b.dataset.copy); b.textContent = 'Copied';
+      setTimeout(() => (b.textContent = 'Copy'), 1500);
+    }));
+  })();
+</script>
+{% endblock %}

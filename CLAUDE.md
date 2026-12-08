@@ -77,8 +77,9 @@ Every business table carries `organization_id`, so one deployment can serve many
 - **Notice**: id, organization_id, hostel_id (null = all hostels), title, body, created_at
 - **Rule**: id, organization_id, hostel_id (nullable), title, body, order
 - **MessMenu**: id, organization_id, hostel_id, weekday (0=Mon), meal (`breakfast` | `lunch` | `dinner`), items, updated_by, updated_at (unique hostel+weekday+meal)
+- **OnlinePayment** (P8): id, organization_id, hostel_id, student_id, invoice_id, amount, method (jazzcash/easypaisa/bank), account, reference (TXN ID), screenshot, status (`pending` | `verified` | `rejected`), note, payment_id, decided_by, decided_at. Becomes a real `Payment` only when the owner verifies it.
 
-Money is stored as **integer rupees** (no floats). Timestamps are **timezone-aware UTC**, shown in PKT. Payment, Expense and Student have `deleted_at` for owner-approved soft deletes; Payment has a unique `receipt_no`; PaymentComplaint has `paid_to`; MaintenanceTicket has `category` (for recurring-problem reports). The AuditLog is append-only, enforced by DB triggers (`app/audit_guard.py`).
+Money is stored as **integer rupees** (no floats). Timestamps are **timezone-aware UTC**, shown in PKT. Payment, Expense and Student have `deleted_at` for owner-approved soft deletes; Payment has a unique `receipt_no` and `paid_by` (who handed over the money; empty = the student); PaymentComplaint has `paid_to`; MaintenanceTicket has `category` (for recurring-problem reports). The AuditLog is append-only, enforced by DB triggers (`app/audit_guard.py`).
 
 ---
 
@@ -194,3 +195,8 @@ Money is stored as **integer rupees** (no floats). Timestamps are **timezone-awa
   - **Notices & rules** (`/notices`): owner posts to all hostels or one; managers only to their own hostel. Rules: owner edits all; managers edit only their own hostel's rules.
   - Nav: owner = Home · Fees · Approvals · Complaints · More; manager = Home · Students · Fees · Repairs · More; shared `/more` page (Daily report, Repairs/Fees, Expenses, Deposits, Mess, Notices & rules, Audit log for owner).
 - **2026-12-09: Demo deployed on Railway** (trial: 30 days / $5 credit, no card): https://hostelhisab-production.up.railway.app, built from the `Dockerfile` on GitHub `toufeequeali14/hostelhisab` (private), auto-deploys on push to `main`. Variables: `SECRET_KEY`, `SESSION_HTTPS_ONLY=true`. No volume: each deploy/restart reseeds fresh demo data. Render needs a card on the free plan and Hugging Face Docker Spaces need PRO, so both are skipped for now (`render.yaml` kept for later). Local: `docker compose up --build`.
+- **2026-12-09: Paid-by, payment dates, online payments (P8).** 50 tests.
+  - **Paid by** on every fee/deposit payment (quick picks: Student khud / Father / Brother / Other), on the receipt, WhatsApp text, profile and fees list.
+  - **Fees list:** each row shows "paid on <date>" and an expandable list of payments (date + time, method, paid by, received by, receipt link).
+  - **Students pay online from the app** (`/student/pay`): pick month (oldest unpaid first), pick the owner's JazzCash / Easypaisa / bank account (org setting `payment_accounts`, copy button), type the amount (pre-filled with what's left), TXN ID or screenshot. **No full/partial choice:** the fee is fixed per student, so the invoice becomes partial/paid automatically. Can't claim more than balance minus claims already waiting.
+  - **Only the owner verifies** ("Paise aa gaye" / "Not received" in Approvals); verify = `record_payment` (receipt + WhatsApp receipt + audit). Managers can't verify or see the screenshot. Seed: 3 waiting online payments (one partial).

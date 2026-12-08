@@ -1,0 +1,20 @@
+{# "Who gave the money?" quick picks + free text. Needs: st, paid_by #}
+<div>
+  <div class="mb-1 text-sm font-semibold text-slate-700">Paid by <span class="font-normal text-slate-500">(kis ne paise diye?)</span></div>
+  <div class="mb-2 flex flex-wrap gap-2">
+    {% for label, value in [("Student khud", ""), ("Father" ~ (" · " ~ st.father_name if st.father_name else ""), "Father - " ~ (st.father_name or "")), ("Brother", "Brother - "), ("Other", "")] %}
+    <button type="button" data-paidby="{{ value }}" data-focus="{{ 1 if loop.index > 1 else 0 }}"
+            class="paidby-chip rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-600 active:bg-slate-100">{{ label }}</button>
+    {% endfor %}
+  </div>
+  <input id="paid_by" name="paid_by" value="{{ paid_by or '' }}" maxlength="80" autocomplete="off"
+         placeholder="Blank = {{ st.name }} khud. e.g. Father - Muhammad Aslam"
+         class="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100">
+  <span class="mt-1 block text-xs text-slate-500">Name of the person who handed over the money. Printed on the receipt.</span>
+</div>
+<script>
+  document.querySelectorAll('.paidby-chip').forEach((b) => b.addEventListener('click', () => {
+    const i = document.getElementById('paid_by'); i.value = b.dataset.paidby;
+    if (b.dataset.focus === '1') { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  }));
+</script>

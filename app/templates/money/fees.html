@@ -58,7 +58,7 @@
           <span class="block truncate font-semibold text-slate-900">{{ r.st.name }}</span>
           <span class="block truncate text-xs text-slate-500">
             {% if multi %}{{ r.hostel.name | hshort }} · {% endif %}
-            {% if r.state == 'paid' %}{{ r.paid | pkr }} received
+            {% if r.state == 'paid' %}{{ r.paid | pkr }} paid{% if r.pays %} on {{ r.pays[-1].p.created_at | dt('%d %b') }}{% endif %}
             {% elif r.state == 'partial' %}{{ r.paid | pkr }} of {{ r.total | pkr }}
             {% else %}{{ r.total | pkr }} due{% endif %}
             {% if r.overdue %}<span class="font-semibold text-red-600"> · overdue</span>{% endif %}
@@ -70,6 +70,26 @@
         {{ ui.badge(r.state) }}
       </div>
     </div>
+    {% if r.pays %}
+    <details class="group mt-2 rounded-xl bg-slate-50 ring-1 ring-slate-900/5">
+      <summary class="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-semibold text-slate-700">
+        <span>{{ r.pays | length }} payment{{ 's' if r.pays | length > 1 }} · last {{ r.pays[-1].p.created_at | dt('%d %b, %I:%M %p') }}</span>
+        <span class="text-slate-400 transition group-open:rotate-180">{{ ui.icon("chevron-down", "h-4 w-4") }}</span>
+      </summary>
+      <div class="divide-y divide-slate-200 border-t border-slate-200">
+        {% for x in r.pays %}
+        <a href="/payments/{{ x.p.id }}/receipt" class="block px-3 py-2.5 active:bg-slate-100">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold tabular-nums text-slate-900">{{ x.p.amount | pkr }} {{ ui.method_chip(x.p.method) }}</span>
+            <span class="text-xs font-semibold text-slate-600">{{ x.p.created_at | dt('%d %b %Y, %I:%M %p') }}</span>
+          </div>
+          <div class="mt-0.5 text-xs text-slate-500">Paid by <b class="text-slate-700">{{ x.by }}</b> · received by {{ x.receiver }}</div>
+          <div class="text-xs text-slate-500">Receipt {{ x.p.receipt_no }}{% if x.p.reference %} · {{ x.p.reference }}{% endif %} <span class="font-semibold text-brand-700">· View receipt →</span></div>
+        </a>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
     {% if r.balance %}
     <div class="mt-2 grid grid-cols-2 gap-2">
       <a href="{{ r.wa }}" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366]/10 py-2 text-sm font-bold text-[#128C4B] active:bg-[#25D366]/20">{{ ui.icon("whatsapp", "h-4 w-4") }} Reminder</a>

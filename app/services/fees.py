@@ -168,7 +168,7 @@ def next_receipt_no(session: Session, org_id: int) -> str:
 def record_payment(
     session: Session, *, actor: User, student: Student, invoice: FeeInvoice, amount: int,
     method: PaymentMethod, reference: str = "", proof_image: str | None = None,
-    created_at: datetime | None = None,
+    created_at: datetime | None = None, paid_by: str = "",
 ) -> Payment:
     if amount <= 0:
         raise ValueError("Amount must be more than zero")
@@ -181,7 +181,7 @@ def record_payment(
                 student_id=student.id, invoice_id=invoice.id, kind=PaymentKind.fee,
                 receipt_no=next_receipt_no(session, student.organization_id),
                 amount=amount, method=method, reference=reference, proof_image=proof_image,
-                received_by_user_id=actor.id)
+                received_by_user_id=actor.id, paid_by=clean_paid_by(paid_by, student))
     if created_at:
         p.created_at = created_at
     session.add(p)
@@ -220,6 +220,7 @@ def deposit_status(required: int, paid: int) -> str:
 def record_deposit(
     session: Session, *, actor: User, student: Student, amount: int, method: PaymentMethod,
     reference: str = "", proof_image: str | None = None, created_at: datetime | None = None,
+    paid_by: str = "",
 ) -> Payment:
     if amount <= 0:
         raise ValueError("Amount must be more than zero")
@@ -232,13 +233,26 @@ def record_deposit(
                 student_id=student.id, invoice_id=None, kind=PaymentKind.deposit,
                 receipt_no=next_receipt_no(session, student.organization_id),
                 amount=amount, method=method, reference=reference, proof_image=proof_image,
-                received_by_user_id=actor.id)
+                received_by_user_id=actor.id, paid_by=clean_paid_by(paid_by, student))
     if created_at:
         p.created_at = created_at
     session.add(p)
     session.flush()
     audit.record(session, actor=actor, action="create", entity=p)
     return p
+
+
+# ---------- who paid ----------
+
+
+def clean_paid_by(paid_by: str, student: Student) -> str:
+    """'' means the student paid it himself."""
+    v = " ".join((paid_by or "").split())[:80]
+    return "" if v.lower() in ("", "self", "khud", student.name.lower()) else v
+
+
+def paid_by_label(p: Payment, student: Student) -> str:
+    return p.paid_by or f"{student.name} (khud)"
 
 
 # ---------- receipt text ----------
@@ -259,6 +273,7 @@ def receipt_text(session: Session, p: Payment) -> str:
         else f"Month: {month_label(inv.month) if inv else '-'}",
         f"Amount: {pkr(p.amount)}",
         f"Method: {p.method.value.capitalize()}" + (f" ({p.reference})" if p.reference else ""),
+        f"Paid by: {paid_by_label(p, student)}",
         f"Received by: {receiver.name if receiver else '-'}",
         f"Date: {when}",
     ]

@@ -246,7 +246,7 @@ def payment_form(student_id: int, request: Request, invoice_id: int | None = Non
 def payment_create(
     student_id: int, request: Request, invoice_id: int = Form(...), amount: int = Form(...),
     method: PaymentMethod = Form(PaymentMethod.cash), reference: str = Form(""),
-    proof: UploadFile | None = File(None),
+    paid_by: str = Form(""), proof: UploadFile | None = File(None),
     user: User = Depends(require_staff), session: Session = Depends(get_session),
 ):
     st = get_student_or_403(session, user, student_id)
@@ -256,14 +256,15 @@ def payment_create(
             raise ValueError("Please choose a month")
         proof_key = storage.save(proof, "payments") if proof and proof.filename else None
         p = fees.record_payment(session, actor=user, student=st, invoice=inv, amount=amount, method=method,
-                                reference=reference.strip(), proof_image=proof_key)
+                                reference=reference.strip(), proof_image=proof_key, paid_by=paid_by)
     except ValueError as e:
         session.rollback()
         open_invs = [i for i in fees.student_invoices(session, st.id) if i["balance"] > 0]
         open_invs.reverse()
         return render(request, "staff/payment_new.html", {
             "st": st, "open_invs": open_invs, "selected": invoice_id, "methods": list(PaymentMethod),
-            "error": str(e), "amount": amount, "method": method.value, "reference": reference},
+            "error": str(e), "amount": amount, "method": method.value, "reference": reference,
+            "paid_by": paid_by},
             status_code=400)
     session.commit()
     return RedirectResponse(f"/payments/{p.id}/receipt?new=1", status_code=303)

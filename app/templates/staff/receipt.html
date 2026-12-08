@@ -29,7 +29,8 @@
     {% for label, value in [
         ("Receipt #", p.receipt_no), ("Student", st.name), ("Month", inv.month | month) if inv else ("For", "Security deposit"),
         ("Method", p.method.value | capitalize ~ (" · " ~ p.reference if p.reference else "")),
-        ("Received by", receiver.name if receiver else "–"), ("Date", p.created_at | dt)] %}
+        ("Paid by", p.paid_by or st.name ~ " (khud)"),
+        ("Received by", receiver.name if receiver else "–"), ("Date", p.created_at | dt('%d %b %Y, %I:%M %p'))] %}
     <div class="flex justify-between gap-4"><dt class="text-slate-500">{{ label }}</dt><dd class="text-right font-semibold text-slate-800">{{ value }}</dd></div>
     {% endfor %}
     {% if inv %}

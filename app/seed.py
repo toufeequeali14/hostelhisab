@@ -39,6 +39,7 @@ from app.models import (
     Meal,
     MessMenu,
     Notice,
+    OnlinePayment,
     Organization,
     Payment,
     PaymentComplaint,
@@ -48,6 +49,7 @@ from app.models import (
     Room,
     Rule,
     Student,
+    StudentStatus,
     TicketStatus,
     User,
     Worker,
@@ -172,6 +174,7 @@ def seed(session: Session) -> list[tuple[str, str, str]]:  # noqa: C901 (demo da
         "security_deposit": DEFAULT_SECURITY_DEPOSIT,
         "payment_accounts": [
             {"method": "jazzcash", "title": "Muhammad Saleem", "number": "0300-1234567"},
+            {"method": "easypaisa", "title": "Muhammad Saleem", "number": "0345-7654321"},
             {"method": "bank", "title": "IBH Boys Hostels", "number": "Meezan Bank PK00MEZN0000000000000000"},
         ],
     })
@@ -302,8 +305,14 @@ def seed(session: Session) -> list[tuple[str, str, str]]:  # noqa: C901 (demo da
                     [PaymentMethod.cash, PaymentMethod.jazzcash, PaymentMethod.easypaisa, PaymentMethod.bank],
                     weights=[60, 20, 12, 8])[0]
                 ref = "" if method == PaymentMethod.cash else f"TXN{rng.randint(10**9, 10**10 - 1)}"
+                # Who handed over the cash (separate RNG so the rest of the demo data stays the same)
+                prng = random.Random(st.id * 100 + pay_day.toordinal())
+                who = prng.random()
+                paid_by = ("" if method != PaymentMethod.cash or who < 0.65 else
+                           f"Father - {st.father_name}" if who < 0.9
+                           else f"Brother - {prng.choice(FIRST_NAMES)} {st.name.split()[-1]}")
                 p = Payment(organization_id=org.id, hostel_id=hostel.id, student_id=st.id, invoice_id=inv.id,
-                            receipt_no="", amount=pay, method=method, reference=ref,
+                            receipt_no="", amount=pay, method=method, reference=ref, paid_by=paid_by,
                             received_by_user_id=manager.id, created_at=_at(pay_day))
                 payments.append((p, manager))
                 inv.status = InvoiceStatus.paid if pay >= inv.amount_due else InvoiceStatus.partial
@@ -483,6 +492,29 @@ def seed(session: Session) -> list[tuple[str, str, str]]:  # noqa: C901 (demo da
         session.add(AuditLog(organization_id=org.id, hostel_id=st.hostel_id, actor_user_id=st.user_id,
                              action="create", entity_type="paymentcomplaint", entity_id=c.id,
                              after={"amount_claimed": c.amount_claimed}, created_at=c.created_at))
+
+    # ---------- Online payments waiting for the owner to verify (P8) ----------
+    demo_ids = {s.id for s in demo_students.values()}
+    for hi, (method, part, hours_ago) in enumerate([(PaymentMethod.jazzcash, 0, 2), (PaymentMethod.easypaisa, 2000, 5),
+                                                     (PaymentMethod.bank, 0, 20)]):
+        hostel = hostels[hi % len(hostels)]
+        inv, st = session.exec(
+            select(FeeInvoice, Student).join(Student, Student.id == FeeInvoice.student_id)
+            .where(FeeInvoice.hostel_id == hostel.id, FeeInvoice.month == months[2],
+                   FeeInvoice.status == InvoiceStatus.unpaid, Student.status == StudentStatus.active,
+                   Student.id.not_in(demo_ids)).order_by(Student.id.desc())).first() or (None, None)
+        if inv is None:
+            continue
+        acct = next(a for a in org.settings["payment_accounts"] if a["method"] == method.value)
+        op = OnlinePayment(organization_id=org.id, hostel_id=hostel.id, student_id=st.id, invoice_id=inv.id,
+                           amount=inv.amount_due - part, method=method, account=acct["number"],
+                           reference=f"{rng.randint(10**10, 10**11 - 1)}",
+                           created_at=datetime.now(UTC) - timedelta(hours=hours_ago))
+        session.add(op)
+        session.flush()
+        session.add(AuditLog(organization_id=org.id, hostel_id=hostel.id, actor_user_id=st.user_id, action="create",
+                             entity_type="onlinepayment", entity_id=op.id,
+                             after={"amount": op.amount, "method": method.value}, created_at=op.created_at))
 
     # ---------- Notices + org-wide rules ----------
     session.add_all([
