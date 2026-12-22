@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}{{ _("Home") }} · {{ app_name }}{% endblock %}
+{% block heading %}{{ user.name }}{% endblock %}
+{% block subheading %}<div class="text-muted">{{ _({"staff": "Staff", "technician": "Technician"}[user.role.value]) }}{% if hostel %} · {{ hostel.name }}{% endif %}</div>{% endblock %}
+
+{% block content %}
+<a href="/work/new" class="flex h-[56px] items-center justify-center gap-2 rounded-full bg-brand-600 text-[17px] font-semibold text-white active:bg-brand-700">
+  {{ ui.icon("camera", "h-5 w-5") }} {{ _("Log work") }}</a>
+<p class="mt-2 text-center text-[13px] text-muted">{{ _("Say what you did and add photos. The owner sees it right away.") }}</p>
+
+{% if user.role.value == 'technician' %}
+<h2 class="mb-2 ms-1 mt-7 text-[20px] font-bold tracking-tight">{{ _("My jobs") }}</h2>
+<div class="space-y-3">
+  {% for t in jobs %}
+  <a href="/repairs/{{ t.id }}" class="flex items-center gap-3 rounded-[22px] bg-white p-4 active:bg-black/[.02]">
+    <span aria-hidden="true" class="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white" style="background: {{ '#5E5CE6' if t.status.value == 'in_progress' else '#D13A1E' }}">{{ ui.icon("wrench", "h-5 w-5") }}</span>
+    <span class="min-w-0 flex-1">
+      <span class="block truncate text-[17px] font-semibold">{{ t.description }}</span>
+      <span class="block truncate text-[15px] text-muted">{% if t.room_id %}{{ _("Room {n}", n=rooms[t.room_id].number) }}{% else %}{{ trades[t.category] | tr }}{% endif %}</span>
+    </span>
+    <span class="shrink-0 rounded-full bg-brand-600 px-4 py-2 text-[15px] font-semibold text-white">{{ _("Start") if t.status.value == 'assigned' else _("Mark fixed") }}</span>
+  </a>
+  {% else %}
+  <p class="rounded-[18px] bg-white px-4 py-4 text-[15px] text-muted">{{ _("No jobs given to you right now.") }}</p>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if tiles %}
+<h2 class="mb-2 ms-1 mt-7 text-[20px] font-bold tracking-tight">{{ _("You can also") }}</h2>
+<div class="divide-y divide-[#F0F0F2] overflow-hidden rounded-[18px] bg-white">
+  {% for x in tiles %}
+  <a href="{{ x.href }}" class="flex min-h-[56px] items-center gap-3 px-4 text-[17px] active:bg-black/[.03]">
+    <span class="text-brand-700">{{ ui.icon(x.icon, "h-5 w-5") }}</span><span class="flex-1">{{ _(x.title) }}</span>
+    <svg class="flip" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="#C7C7CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="mb-2 ms-1 mt-7 flex items-baseline justify-between">
+  <h2 class="text-[20px] font-bold tracking-tight">{{ _("My work today") }}</h2>
+  <a href="/work?period=week" class="text-[15px] text-brand-700">{{ _("This week") }}</a>
+</div>
+{% include "team/_entries.html" %}
+{% endblock %}

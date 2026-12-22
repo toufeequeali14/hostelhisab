@@ -147,7 +147,9 @@ def test_student_complaint_reaches_owner_only(client, session):
         assert "ZZ-UNIQUE-MSG" not in client.get(page).text
 
     login(client, first_user(session, Role.owner))
-    assert st.name in client.get("/owner").text
+    assert "need attention" in client.get("/owner").text or "needs attention" in client.get("/owner").text
+    assert "Fee not recorded" in client.get("/owner/attention").text  # dashboard alert
+    assert st.name in client.get("/owner/complaints").text
     assert "ZZ-UNIQUE-MSG" in client.get(f"/owner/complaints/{c.id}").text
 
 

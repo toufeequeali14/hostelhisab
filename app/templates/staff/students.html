@@ -1,45 +1,96 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
-{% block title %}Students · {{ hostel.name }}{% endblock %}
-{% block back %}{% with href=("/manager" if user.role.value == 'manager' else "/hostels/" ~ hostel.id) %}{% include "_back.html" %}{% endwith %}{% endblock %}
-{% block heading %}Students{% endblock %}
-{% block subheading %}<div class="truncate text-xs text-brand-200">{{ hostel.name }}</div>{% endblock %}
+{% import "_ui.html" as ui with context %}
+{% block title %}{{ _("Rooms") }} · {{ hostel.name }}{% endblock %}
+{% block back %}{% with href="/" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}{{ _("Rooms") }}{% endblock %}
+{% block subheading %}<div class="text-muted">{{ hostel.name | hshort }} · {{ _("1 bed free") if beds_free == 1 else _("{n} beds free", n=beds_free) }}</div>{% endblock %}
 
+{% set colors = {"paid": "#1D7A35", "due": "#E8890C", "overdue": "#D70015"} %}
 {% block content %}
-<form id="filters" hx-get="/hostels/{{ hostel.id }}/students" hx-target="#rows" hx-trigger="input changed delay:250ms from:input[name=q], change" class="space-y-2">
+{% if switch_hostels | length > 1 %}
+<nav aria-label="{{ _('Choose hostel') }}" class="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 py-0.5">
+  {% for x in switch_hostels %}
+  <a href="/hostels/{{ x.id }}/students" {% if x.id == hostel.id %}aria-current="true"{% endif %} class="shrink-0 rounded-full px-4 py-2 text-[15px] font-semibold {{ 'bg-brand-600 text-white' if x.id == hostel.id else 'bg-white text-ink' }}">{{ x.name | hshort }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+<form id="filters" hx-get="/hostels/{{ hostel.id }}/students" hx-target="#rows" hx-trigger="input changed delay:250ms from:input[name=q], change">
   <label class="relative block">
-    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">{{ ui.icon("search") }}</span>
-    <input name="q" value="{{ q }}" type="search" placeholder="Search name, phone or room…" autocomplete="off"
-           class="w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-3 text-base focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100">
+    <span class="absolute start-4 top-1/2 -translate-y-1/2 text-muted">{{ ui.icon("search", "h-5 w-5") }}</span>
+    <input name="q" value="{{ q }}" type="search" placeholder="{{ _('Search name or room') }}" autocomplete="off" aria-label="{{ _('Search name or room') }}"
+           class="h-12 w-full rounded-[14px] bg-white ps-12 pe-4 text-[17px] focus:outline-none focus:ring-4 focus:ring-brand-100">
   </label>
-  <div class="no-scrollbar flex gap-2 overflow-x-auto">
-    {% for val, label in [("", "All"), ("due", "Has dues"), ("clear", "Clear")] %}
-    <label class="shrink-0"><input type="radio" name="dues" value="{{ val }}" class="peer sr-only" {{ 'checked' if dues == val }}>
-      <span class="block rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-semibold text-slate-600 peer-checked:border-brand-700 peer-checked:bg-brand-700 peer-checked:text-white">{{ label }}</span></label>
-    {% endfor %}
-    <select name="status" class="shrink-0 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-600">
-      <option value="active" {{ 'selected' if status == 'active' }}>Active</option>
-      <option value="checked_out" {{ 'selected' if status == 'checked_out' }}>Checked out</option>
-      <option value="all" {{ 'selected' if status == 'all' }}>All</option>
-    </select>
-  </div>
+  <input type="hidden" name="dues" value="{{ dues }}"><input type="hidden" name="status" value="{{ status }}">
 </form>
 
-<div id="rows" class="mt-3">{% include "staff/_student_rows.html" %}</div>
-
-{{ ui.section("Rooms") }}
-<div class="grid grid-cols-5 gap-1.5">
-  {% for r in rooms %}
-  <div class="rounded-lg p-1.5 text-center ring-1 {{ 'bg-white ring-slate-200' if r.free else 'bg-slate-100 ring-slate-200' }}" title="Room {{ r.room.number }}: {{ r.used }}/{{ r.room.capacity }}">
-    <div class="text-xs font-bold text-slate-700">{{ r.room.number }}</div>
-    <div class="mt-1 flex justify-center gap-0.5">
-      {% for i in range(r.room.capacity) %}<span class="h-1.5 w-1.5 rounded-full {{ 'bg-brand-600' if i < r.used else 'bg-slate-300' }}"></span>{% endfor %}
-    </div>
+{# Room grid: one bar per bed, coloured by that student's fee #}
+<section aria-label="{{ _('Rooms') }}" class="mt-3 rounded-[22px] bg-white p-4">
+  <div class="grid grid-cols-4 gap-2.5">
+    {% for r in rooms %}
+    {% set people = in_room.get(r.room.id, []) %}
+    {% set worst = 'overdue' if people | selectattr('state', 'equalto', 'overdue') | list else 'due' if people | selectattr('state', 'equalto', 'due') | list else 'ok' %}
+    <button type="button" data-room="{{ r.room.id }}" aria-label="{{ _('Room {n}, {used} of {beds} beds used', n=r.room.number, used=r.used, beds=r.room.capacity) }}"
+            class="room-tile flex h-[68px] flex-col items-center justify-center gap-2 rounded-2xl bg-canvas">
+      <span class="text-[17px] font-semibold tabular-nums">{{ r.room.number }}</span>
+      <span class="flex gap-1">
+        {% for i in range(r.room.capacity) %}
+        {% if i < people | length %}<span class="h-1 w-3.5 rounded-full" style="background: {{ colors[people[i].state] }}"></span>
+        {% else %}<span class="h-1 w-3.5 rounded-full border border-[#AEAEB2]"></span>{% endif %}
+        {% endfor %}
+      </span>
+    </button>
+    {% endfor %}
   </div>
-  {% endfor %}
-</div>
-<div class="mt-2 flex gap-4 text-xs text-slate-500"><span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-brand-600"></span>Occupied bed</span><span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-slate-300"></span>Free bed</span></div>
+  <div class="mt-3.5 flex flex-wrap justify-between gap-2 text-[13px] text-muted">
+    <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-sm" style="background: #1D7A35"></span>{{ _("Paid") }}</span>
+    <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-sm" style="background: #E8890C"></span>{{ _("Due") }}</span>
+    <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-sm" style="background: #D70015"></span>{{ _("Overdue") }}</span>
+    <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-sm border border-[#AEAEB2]"></span>{{ _("Free") }}</span>
+  </div>
+</section>
 
-<a href="/hostels/{{ hostel.id }}/students/new" class="fixed bottom-24 right-[max(1rem,calc(50%-14rem+1rem))] z-20 flex items-center gap-2 rounded-full bg-brand-700 px-5 py-3.5 font-bold text-white shadow-lg shadow-brand-900/30 active:bg-brand-800">
-  {{ ui.icon("plus") }} New student</a>
+{# Details of the tapped room #}
+{% for r in rooms %}
+<section id="room-{{ r.room.id }}" class="room-panel mt-3 hidden rounded-[22px] bg-white p-4" aria-live="polite">
+  <h2 class="text-[20px] font-bold tracking-tight">{{ _("Room {n}", n=r.room.number) }}</h2>
+  <div class="mt-2 divide-y divide-[#F0F0F2]">
+    {% for p in in_room.get(r.room.id, []) %}{% set nm = p.st.name.split() %}
+    <a href="/students/{{ p.st.id }}" class="flex min-h-[52px] items-center gap-3">
+      <span aria-hidden="true" class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F0F0F2] text-[13px] font-semibold">{{ (nm[0][0] ~ (nm[-1][0] if nm | length > 1 else '')) | upper }}</span>
+      <span class="min-w-0 flex-1 truncate text-[17px]">{{ p.st.name }}</span>
+      <span class="text-[15px] font-semibold" style="color: {{ colors[p.state] }}">{{ ({"paid": "Paid", "due": "Due", "overdue": "Overdue"}[p.state]) | tr }}</span>
+    </a>
+    {% else %}<p class="py-2 text-[15px] text-muted">{{ _("Empty room.") }}</p>{% endfor %}
+  </div>
+  {% if r.free %}
+  <a href="/hostels/{{ hostel.id }}/students/new?room_id={{ r.room.id }}" class="mt-3 flex h-12 items-center justify-center rounded-full bg-brand-600 text-[17px] font-semibold text-white">{{ _("Add student to free bed") }}</a>
+  {% endif %}
+</section>
+{% endfor %}
+
+<div class="mb-2 ms-1 mt-7 flex items-center justify-between">
+  <h2 class="text-[20px] font-bold tracking-tight">{{ _("Students") }}</h2>
+  <a href="/hostels/{{ hostel.id }}/students/new" class="text-[17px] text-brand-700">{{ _("Add") }}</a>
+</div>
+<div class="no-scrollbar mb-3 flex gap-2 overflow-x-auto">
+  {% for val, label in [("", "All"), ("due", "Has dues"), ("clear", "Paid")] %}
+  <a href="?dues={{ val }}&status={{ status }}" class="flex h-9 shrink-0 items-center rounded-full px-4 text-[15px] font-medium {{ 'bg-ink text-white' if dues == val else 'bg-white' }}">{{ _(label) }}</a>
+  {% endfor %}
+  <a href="?dues={{ dues }}&status={{ 'checked_out' if status != 'checked_out' else 'active' }}" class="flex h-9 shrink-0 items-center rounded-full px-4 text-[15px] font-medium {{ 'bg-ink text-white' if status == 'checked_out' else 'bg-white' }}">{{ _("Checked out") }}</a>
+</div>
+<div id="rows">{% include "staff/_student_rows.html" %}</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('.room-tile').forEach((t) => t.addEventListener('click', () => {
+    const open = t.classList.contains('ring-2');
+    document.querySelectorAll('.room-tile').forEach((x) => x.classList.remove('ring-2', 'ring-brand-600', 'bg-white'));
+    document.querySelectorAll('.room-panel').forEach((p) => p.classList.add('hidden'));
+    if (open) return;
+    t.classList.add('ring-2', 'ring-brand-600', 'bg-white');
+    const panel = document.getElementById('room-' + t.dataset.room);
+    panel.classList.remove('hidden'); panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }));
+</script>
 {% endblock %}

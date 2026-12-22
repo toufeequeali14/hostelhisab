@@ -73,9 +73,41 @@ def require_role(*roles: Role) -> Callable[..., User]:
 
 require_owner = require_role(Role.owner)
 require_manager = require_role(Role.manager)
-require_staff = require_role(Role.owner, Role.manager)
+require_boss = require_role(Role.owner, Role.manager)  # hostel money overview: owner and managers only
+require_team = require_role(Role.owner, Role.manager, Role.staff, Role.technician)  # everyone but students
 require_student = require_role(Role.student)
+
+# What the owner can allow a staff member to do. Managers (and the owner) can do all of it.
+PERMISSIONS: dict[str, str] = {
+    "fees": "Record fees and deposits",
+    "students": "Add and check out students",
+    "expenses": "Log expenses",
+    "repairs": "Manage repairs",
+    "cash": "Hand over the day's cash",
+    "mess": "Edit the mess menu",
+    "notices": "Post notices and rules",
+    "reports": "See reports",
+}
+
+
+def can(user: User | None, perm: str) -> bool:
+    if user is None or not user.is_active:
+        return False
+    if user.role in (Role.owner, Role.manager):
+        return True
+    return user.role == Role.staff and perm in (user.permissions or [])
+
+
+def require_perm(*perms: str) -> Callable[..., User]:
+    """Owner, managers, and staff who were given at least one of ``perms``."""
+    def dep(user: User = Depends(get_current_user)) -> User:
+        if not any(can(user, p) for p in perms):
+            raise Forbidden()
+        return user
+
+    return dep
 
 
 def home_path(user: User) -> str:
-    return {Role.owner: "/owner", Role.manager: "/manager", Role.student: "/student"}[user.role]
+    return {Role.owner: "/owner", Role.manager: "/manager", Role.staff: "/team", Role.technician: "/team",
+            Role.student: "/student"}[user.role]

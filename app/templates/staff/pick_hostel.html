@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Choose hostel") }} · {{ app_name }}{% endblock %}
+{% block back %}{% with href="/" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}{{ _("Choose hostel") }}{% endblock %}
+{% block subheading %}<div class="text-muted">{{ _("Which hostel is the new {who} joining?", who=_(term('student'))) }}</div>{% endblock %}
+
+{% block content %}
+<div class="divide-y divide-[#F0F0F2] overflow-hidden rounded-[18px] bg-white">
+  {% for h in hostels %}
+  <a href="{{ next.replace('{id}', h.id | string) }}" class="flex min-h-[60px] items-center gap-3 px-4 active:bg-black/[.03]">
+    <span aria-hidden="true" class="grid h-9 w-9 place-items-center rounded-xl bg-brand-50 text-brand-700">{{ ui.icon("building", "h-5 w-5") }}</span>
+    <span class="min-w-0 flex-1"><span class="block truncate text-[17px]">{{ h.name }}</span><span class="block truncate text-[13px] text-muted">{{ h.address }}</span></span>
+    <svg class="flip" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="#C7C7CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,8 +1,10 @@
 from fastapi import Request
 
+from app.i18n import t
+
 
 def flash(request: Request, message: str, kind: str = "success") -> None:
-    request.session.setdefault("_flash", []).append({"msg": message, "kind": kind})
+    request.session.setdefault("_flash", []).append({"msg": t(message), "kind": kind})
 
 
 def pop_flashes(request: Request) -> list[dict]:

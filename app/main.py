@@ -1,3 +1,8 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
+from datetime import datetime
+
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -6,13 +11,49 @@ from starlette.middleware.sessions import SessionMiddleware
 import app.audit_guard  # noqa: F401  (registers append-only triggers on create_all)
 from app.auth import Forbidden, NotAuthenticated
 from app.config import BASE_DIR, get_settings
-from app.routers import admin, auth, files, mess, money, notices, ops, owner, reports, staff, student
+from app.i18n import COOKIE, LANGS, set_lang
+from app.routers import admin, auth, cash, files, mess, money, notices, ops, owner, reports, staff, student, work
+from app.routers import help as help_router
 from app.templating import render
 
 settings = get_settings()
 STATIC_DIR = BASE_DIR / "app" / "static"
 
-app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None)
+log = logging.getLogger("hostelhisab")
+
+
+def _report_tick() -> None:
+    from sqlmodel import Session
+
+    from app.db import engine
+    from app.services import summary
+    from app.services.fees import PKT
+
+    with Session(engine) as session:
+        summary.send_due(session, datetime.now(PKT), base_url=settings.public_url)
+
+
+async def _report_loop() -> None:
+    """Once a minute: send each owner's daily WhatsApp report when his chosen time comes."""
+    while True:
+        try:
+            await asyncio.to_thread(_report_tick)
+        except Exception:  # never let one bad night stop the loop
+            log.exception("daily report failed")
+        await asyncio.sleep(60)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    task = asyncio.create_task(_report_loop()) if settings.report_scheduler else None
+    yield
+    if task:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+
+app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None, lifespan=lifespan)
 app.add_middleware(
     SessionMiddleware,
     secret_key=settings.secret_key,
@@ -21,6 +62,26 @@ app.add_middleware(
     same_site="lax",
     https_only=settings.session_https_only,
 )
+
+
+@app.middleware("http")
+async def _language(request: Request, call_next):
+    """English unless the visitor picked Urdu (cookie)."""
+    set_lang(request.cookies.get(COOKIE))
+    return await call_next(request)
+
+
+@app.get("/lang/{code}")
+def choose_language(code: str, request: Request, next: str = "/"):
+    """English / Urdu switch. Stays chosen on this phone for a year, also across log-outs."""
+    if not next.startswith("/") or next.startswith("//"):
+        next = "/"
+    resp = RedirectResponse(next, status_code=303)
+    resp.set_cookie(COOKIE, code if code in LANGS else "en", max_age=60 * 60 * 24 * 365, samesite="lax",
+                    httponly=True, secure=settings.session_https_only)
+    return resp
+
+
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -66,3 +127,6 @@ app.include_router(ops.router)
 app.include_router(reports.router)
 app.include_router(notices.router)
 app.include_router(files.router)
+app.include_router(cash.router)
+app.include_router(work.router)
+app.include_router(help_router.router)

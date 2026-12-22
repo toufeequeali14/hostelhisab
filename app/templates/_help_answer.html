@@ -1,0 +1,7 @@
+<p class="ms-auto w-fit max-w-[85%] rounded-[18px] rounded-se-md bg-brand-600 px-4 py-2.5 text-[15px] text-white">{{ q }}</p>
+<div class="max-w-[90%] rounded-[18px] rounded-ss-md bg-white px-4 py-3">
+  <p class="whitespace-pre-line text-[15px]">{{ a.text }}</p>
+  {% if a.href %}
+  <a href="{{ a.href }}" class="mt-2.5 inline-flex h-10 items-center rounded-full bg-brand-50 px-4 text-[15px] font-semibold text-brand-700">{{ a.label or _("Open screen") }}<svg class="flip ms-2 shrink-0" width="7" height="12" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  {% endif %}
+</div>

@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
-from app.auth import Forbidden, require_staff
+from app.auth import Forbidden, require_perm
 from app.db import get_session
 from app.models import Hostel, Notice, Role, Rule, User
 from app.scoping import allowed_hostel_ids, get_hostel_or_403, pick_hostels
@@ -37,7 +37,7 @@ def _visible(model, session: Session, user: User, ids: list[int]):
 
 
 @router.get("/notices")
-def notices(request: Request, h: str | None = None, user: User = Depends(require_staff),
+def notices(request: Request, h: str | None = None, user: User = Depends(require_perm("notices")),
             session: Session = Depends(get_session)):
     ids, selected = pick_hostels(request, session, user, h)
     rows = session.exec(_visible(Notice, session, user, ids).order_by(Notice.created_at.desc()).limit(50)).all()
@@ -51,7 +51,7 @@ def notices(request: Request, h: str | None = None, user: User = Depends(require
 
 @router.post("/notices")
 def notice_create(request: Request, title: str = Form(""), body: str = Form(""), hostel_id: str = Form("all"),
-                  user: User = Depends(require_staff), session: Session = Depends(get_session)):
+                  user: User = Depends(require_perm("notices")), session: Session = Depends(get_session)):
     hid = _target_hostel(session, user, hostel_id)
     if not title.strip():
         flash(request, "Please write a title", "error")
@@ -67,7 +67,7 @@ def notice_create(request: Request, title: str = Form(""), body: str = Form(""),
 
 @router.post("/rules")
 def rule_save(request: Request, rule_id: int | None = Form(None), title: str = Form(""), body: str = Form(""),
-              hostel_id: str = Form("all"), user: User = Depends(require_staff),
+              hostel_id: str = Form("all"), user: User = Depends(require_perm("notices")),
               session: Session = Depends(get_session)):
     if not title.strip():
         flash(request, "Please write a title", "error")

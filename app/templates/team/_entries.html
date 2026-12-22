@@ -1,0 +1,28 @@
+{# Work log entries. Needs: today (or rows), optionally people + hostels for names. #}
+{% set items = rows if rows is defined else today %}
+<div class="space-y-3">
+  {% for w in items %}
+  <article class="rounded-[22px] bg-white p-4">
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        {% if people is defined and not mine_only %}<p class="truncate text-[15px] font-semibold">{{ people[w.user_id].name }} <span class="font-normal text-muted">· {{ _(people[w.user_id].role.value | capitalize) }}</span></p>{% endif %}
+        <p class="text-[17px]">{{ w.description }}</p>
+        <p class="mt-0.5 text-[13px] text-muted">{% if w.area %}{{ _(w.area) }} · {% endif %}{{ w.created_at | dt('%d %b, %I:%M %p') }}{% if hostels is defined and chip_hostels | length > 1 %} · {{ hostels[w.hostel_id].name | hshort }}{% endif %}</p>
+      </div>
+    </div>
+    {% if w.photos %}
+    <div class="mt-3 grid grid-cols-4 gap-2">
+      {% for p in w.photos %}
+      <a href="/files/work/{{ w.id }}/{{ loop.index0 }}" target="_blank" class="block aspect-square overflow-hidden rounded-xl bg-canvas">
+        <img src="/files/work/{{ w.id }}/{{ loop.index0 }}" alt="{{ _('Photo {n}', n=loop.index) }}" loading="lazy" class="h-full w-full object-cover">
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="mt-2 text-[13px] text-[#B25000]">{{ _("No photo") }}</p>
+    {% endif %}
+  </article>
+  {% else %}
+  <p class="rounded-[18px] bg-white px-4 py-4 text-[15px] text-muted">{{ _("Nothing logged yet.") }}</p>
+  {% endfor %}
+</div>

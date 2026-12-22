@@ -30,9 +30,11 @@ class BusinessType(StrEnum):
 
 
 class Role(StrEnum):
-    owner = "owner"
-    manager = "manager"
-    student = "student"
+    owner = "owner"  # bought the app; sees and decides everything
+    manager = "manager"  # runs one hostel
+    staff = "staff"  # one hostel; can do only what the owner ticked (User.permissions)
+    technician = "technician"  # one hostel; sees only the repair jobs given to him, logs his work
+    student = "student"  # everyone else: the resident / member / tenant
 
 
 class StudentStatus(StrEnum):
@@ -142,6 +144,8 @@ class User(SQLModel, table=True):
     phone: str = Field(index=True, unique=True)  # login id; stored normalised: 923001234567
     password_hash: str
     is_active: bool = True
+    # Staff only: what the owner allowed (keys of auth.PERMISSIONS). Managers and the owner can do everything.
+    permissions: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False, server_default="[]"))
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -249,6 +253,7 @@ class Worker(SQLModel, table=True):
     name: str
     trade: WorkerTrade = WorkerTrade.other
     phone: str = ""
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)  # set when he has a login
 
 
 class MaintenanceTicket(SQLModel, table=True):
@@ -364,4 +369,60 @@ class OnlinePayment(SQLModel, table=True):
     payment_id: int | None = Field(default=None, foreign_key="payment.id")
     decided_by: int | None = Field(default=None, foreign_key="user.id")
     decided_at: datetime | None = None
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class HandoverStatus(StrEnum):
+    pending = "pending"  # manager says he handed it over; owner hasn't counted it yet
+    received = "received"  # owner confirmed the amount he actually got
+
+
+class CashHandover(SQLModel, table=True):
+    """Each evening the manager hands the day's cash to the owner and records it here.
+
+    expected = cash received that day minus expenses (from the records, frozen when the manager submits).
+    The owner then confirms what he actually received. Any gap shows in red on his home screen.
+    One per hostel per day; the manager can't change it after saving.
+    """
+
+    __table_args__ = (UniqueConstraint("hostel_id", "day"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    organization_id: int = Field(foreign_key="organization.id", index=True)
+    hostel_id: int = Field(foreign_key="hostel.id", index=True)
+    day: date = Field(index=True)
+    expected: int
+    handed_over: int
+    note: str = ""
+    submitted_by: int = Field(foreign_key="user.id")
+    status: HandoverStatus = Field(default=HandoverStatus.pending, index=True)
+    received_amount: int | None = None
+    owner_note: str = ""
+    received_by: int | None = Field(default=None, foreign_key="user.id")
+    received_at: datetime | None = None
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+    @property
+    def counted(self) -> int:
+        return self.received_amount if self.received_amount is not None else self.handed_over
+
+    @property
+    def short(self) -> int:
+        """Positive = money missing."""
+        return self.expected - self.counted
+
+
+class WorkLog(SQLModel, table=True):
+    """Work a team member says he did ("Cleaned washrooms, 2nd floor"), with photos as proof.
+
+    Written by managers, staff and technicians; read by the owner (and the hostel's manager). Never edited.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    organization_id: int = Field(foreign_key="organization.id", index=True)
+    hostel_id: int = Field(foreign_key="hostel.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    area: str = ""  # "Room 104", "Kitchen", "Washrooms"
+    description: str
+    photos: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))  # storage keys
     created_at: datetime = Field(default_factory=utcnow, index=True)

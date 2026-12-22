@@ -4,6 +4,7 @@ from fastapi import Request
 from fastapi.templating import Jinja2Templates
 
 from app.config import BASE_DIR, get_settings
+from app.i18n import get_lang, is_rtl, localize_date, t
 from app.services.audit import mask_cnic
 
 PKT = timezone(timedelta(hours=5), "PKT")
@@ -48,7 +49,7 @@ def to_pkt(dt: datetime | None) -> datetime | None:
 
 def fmt_dt(dt: datetime | None, fmt: str = "%d %b %Y, %I:%M %p") -> str:
     local = to_pkt(dt)
-    return local.strftime(fmt) if local else ""
+    return localize_date(local.strftime(fmt)) if local else ""
 
 
 templates.env.filters["pkr"] = pkr
@@ -56,6 +57,29 @@ templates.env.filters["pkr_short"] = pkr_short
 templates.env.filters["mask_cnic"] = mask_cnic
 templates.env.filters["dt"] = fmt_dt
 templates.env.globals["app_name"] = get_settings().app_name
+templates.env.globals["_"] = t
+templates.env.filters["localdate"] = localize_date
+templates.env.filters["tr"] = lambda s: localize_date(t(s)) if isinstance(s, str) else s
+templates.env.globals["lang"] = get_lang
+templates.env.globals["rtl"] = is_rtl
+
+
+def _can(user, perm: str) -> bool:
+    from app.auth import can
+
+    return can(user, perm)
+
+
+templates.env.globals["can"] = _can
+
+
+def _help_suggestions(user) -> list[str]:
+    from app.services import guide
+
+    return guide.suggestions(user)
+
+
+templates.env.globals["help_suggestions"] = _help_suggestions
 
 
 def _nav_badges(user) -> dict:
@@ -73,17 +97,47 @@ def _nav_badges(user) -> dict:
                 "approvals": pending_approvals_count(s, user.organization_id)}
 
 
+# What the people who pay are called, by business type. Same account type (Role.student) underneath.
+TERMS: dict[str, dict[str, str]] = {
+    "gym": {"student": "member", "students": "members", "Student": "Member", "Students": "Members"},
+    "rental": {"student": "tenant", "students": "tenants", "Student": "Tenant", "Students": "Tenants"},
+}
+_BUSINESS: dict[int, str] = {}
+
+
+def business_type(org_id: int | None) -> str:
+    if org_id is None:
+        return "hostel"
+    if org_id not in _BUSINESS:
+        from sqlmodel import Session
+
+        from app.db import engine
+        from app.models import Organization
+
+        with Session(engine) as s:
+            org = s.get(Organization, org_id)
+            _BUSINESS[org_id] = org.business_type.value if org else "hostel"
+    return _BUSINESS[org_id]
+
+
+def term(word: str, org_id: int | None = None) -> str:
+    """'Student' -> 'Member' for a gym, 'Tenant' for rentals; hostels, schools and academies keep 'Student'."""
+    return TERMS.get(business_type(org_id), {}).get(word, word)
+
+
 def render(request: Request, name: str, context: dict | None = None, status_code: int = 200):
     from app.services.flash import pop_flashes
 
     user = getattr(request.state, "user", None)
-    ctx = {"user": user, "flashes": pop_flashes(request), "badges": _nav_badges(user)}
+    org_id = user.organization_id if user else None
+    ctx = {"user": user, "flashes": pop_flashes(request), "badges": _nav_badges(user),
+           "term": lambda word: term(word, org_id)}
     ctx.update(context or {})
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
 
 
 def month_label(month: str) -> str:
-    return datetime.strptime(month, "%Y-%m").strftime("%b %Y")
+    return localize_date(datetime.strptime(month, "%Y-%m").strftime("%b %Y"))
 
 
 def time_ago(dt: datetime | None) -> str:
@@ -93,13 +147,13 @@ def time_ago(dt: datetime | None) -> str:
         dt = dt.replace(tzinfo=UTC)
     secs = int((datetime.now(UTC) - dt).total_seconds())
     if secs < 60:
-        return "just now"
+        return t("just now")
     if secs < 3600:
-        return f"{secs // 60} min ago"
+        return t("{n} min ago", n=secs // 60)
     if secs < 86400:
-        return f"{secs // 3600} hr ago"
+        return t("{n} hr ago", n=secs // 3600)
     days = secs // 86400
-    return "yesterday" if days == 1 else f"{days} days ago"
+    return t("yesterday") if days == 1 else t("{n} days ago", n=days)
 
 
 def hostel_short(name: str) -> str:

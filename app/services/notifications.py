@@ -18,3 +18,12 @@ def normalize_pk_phone(phone: str) -> str:
 
 def whatsapp_link(phone: str, text: str) -> str:
     return f"https://wa.me/{normalize_pk_phone(phone)}?text={quote(text)}"
+
+
+def send_whatsapp(phone: str, text: str) -> bool:
+    """Send a message without anyone tapping a link (nightly summary).
+
+    Demo: not connected yet, so nothing is sent and this returns False; callers fall back to wa.me links.
+    Later: call the WhatsApp Business API (Meta Cloud API) here with a template message.
+    """
+    return False

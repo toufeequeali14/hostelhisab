@@ -1,68 +1,115 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
-{% block title %}Record fee · {{ st.name }}{% endblock %}
+{% import "_ui.html" as ui with context %}
+{% block title %}{{ _("Record payment") }} · {{ st.name }}{% endblock %}
 {% block back %}{% with href="/students/" ~ st.id %}{% include "_back.html" %}{% endwith %}{% endblock %}
-{% block heading %}Record fee{% endblock %}
-{% block subheading %}<div class="truncate text-xs text-brand-200">{{ st.name }}</div>{% endblock %}
+{% block heading %}{{ _("Record payment") }}{% endblock %}
+{% block subheading %}<div class="text-muted">{{ _("Received by {name}", name=user.name) }}</div>{% endblock %}
 
 {% block content %}
-{% if error %}<div class="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ error }}</div>{% endif %}
+{% set nm = st.name.split() %}
+{% set first = open_invs[0] if open_invs else None %}
+<section class="flex items-center gap-3 rounded-[22px] bg-white p-4">
+  <span aria-hidden="true" class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#F0F0F2] text-[15px] font-semibold">{{ (nm[0][0] ~ (nm[-1][0] if nm | length > 1 else '')) | upper }}</span>
+  <div class="min-w-0 flex-1">
+    <p class="truncate text-[17px] font-semibold">{{ st.name }}</p>
+    <p class="truncate text-[15px] text-muted">{% if room %}{{ _("Room {n}", n=room.number) }} · {% endif %}{% if first %}{{ _("Due {amount}", amount=(open_invs | sum(attribute='balance')) | pkr) }}{% else %}{{ _("Nothing due") }}{% endif %}</p>
+  </div>
+  <a href="/hostels/{{ st.hostel_id }}/students" class="shrink-0 text-[17px] text-brand-700">{{ _("Change") }}</a>
+</section>
+
+{% if error %}<p role="alert" class="mt-3 rounded-2xl bg-red-50 px-4 py-3 text-[15px] font-medium text-red-700">{{ error | tr }}</p>{% endif %}
+
 {% if not open_invs %}
-  {{ ui.empty("No unpaid months. All fees are clear.") }}
+<p class="mt-3 rounded-[18px] bg-white px-4 py-4 text-[15px] text-muted">{{ _("All fees are paid.") }}</p>
 {% else %}
-<form method="post" enctype="multipart/form-data" class="space-y-5">
-  <div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
-    <div class="mb-2 text-sm font-semibold text-slate-700">Month</div>
-    <div class="space-y-2">
-      {% for i in open_invs %}
-      <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:checked]:ring-2 has-[:checked]:ring-brand-100">
-        <span class="flex items-center gap-3">
-          <input type="radio" name="invoice_id" value="{{ i.inv.id }}" data-balance="{{ i.balance }}" {{ 'checked' if i.inv.id == selected }} class="h-5 w-5 accent-brand-700" required>
-          <span><span class="block font-semibold">{{ i.label }}</span><span class="text-xs text-slate-500">{{ i.inv.status.value | capitalize }}{% if i.paid %} · {{ i.paid | pkr }} paid{% endif %}</span></span>
-        </span>
-        <span class="font-bold tabular-nums text-red-600">{{ i.balance | pkr }}</span>
+<form method="post" enctype="multipart/form-data" class="mt-3 space-y-3">
+  <section class="rounded-[22px] bg-white p-4">
+    {% if open_invs | length > 1 %}
+    <label class="mb-3 flex min-h-[44px] items-center justify-between gap-3 text-[15px]">
+      <span class="text-muted">{{ _("Month") }}</span>
+      <select id="month" name="invoice_id" class="bg-transparent text-end text-[17px] font-semibold focus:outline-none">
+        {% for i in open_invs %}<option value="{{ i.inv.id }}" data-balance="{{ i.balance }}" {{ 'selected' if i.inv.id == selected }}>{{ i.label }} · {{ i.balance | pkr }}</option>{% endfor %}
+      </select>
+    </label>
+    {% else %}
+    <input type="hidden" id="month" name="invoice_id" value="{{ first.inv.id }}" data-balance="{{ first.balance }}">
+    {% endif %}
+
+    <div role="radiogroup" aria-label="{{ _('Full or part') }}" class="grid grid-cols-2 gap-0.5 rounded-[10px] bg-[#F0F0F2] p-0.5">
+      <button type="button" data-mode="full" class="mode h-9 rounded-lg text-[15px] font-semibold">{{ _("Full") }}</button>
+      <button type="button" data-mode="part" class="mode h-9 rounded-lg text-[15px] font-semibold">{{ _("Part") }}</button>
+    </div>
+    <p class="mt-4 text-center text-[15px] text-muted">{{ _("Amount received") }}</p>
+    <label class="mt-1 flex items-baseline justify-center gap-2">
+      <span class="text-[22px] font-semibold text-muted">{{ _("Rs") }}</span>
+      <input id="amount" name="amount" type="number" inputmode="numeric" min="1" required value="{{ amount or '' }}" aria-label="{{ _('Amount received in rupees') }}"
+             class="w-44 bg-transparent text-center text-[48px] font-bold tracking-[-1.5px] tabular-nums focus:outline-none">
+    </label>
+  </section>
+
+  <section class="rounded-[22px] bg-white p-4">
+    <p class="mb-2.5 text-[15px] text-muted">{{ _("Paid with") }}</p>
+    <div class="grid grid-cols-2 gap-2.5">
+      {% for m in methods %}
+      <label>
+        <input type="radio" name="method" value="{{ m.value }}" class="peer sr-only" {{ 'checked' if (method or 'cash') == m.value }}>
+        <span class="flex h-12 cursor-pointer items-center justify-center rounded-[14px] border border-[#D2D2D7] text-[17px] font-medium peer-checked:border-2 peer-checked:border-brand-600 peer-checked:bg-brand-50 peer-checked:text-brand-700">{{ ({"jazzcash": "JazzCash", "easypaisa": "Easypaisa", "bank": "Bank", "cash": "Cash"}[m.value]) | tr }}</span>
       </label>
       {% endfor %}
     </div>
-  </div>
-
-  <div class="space-y-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
-    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Amount (Rs)</span>
-      <input id="amount" name="amount" type="number" inputmode="numeric" min="1" required value="{{ amount or '' }}"
-             class="w-full rounded-xl border border-slate-300 px-4 py-3.5 text-3xl font-bold tabular-nums focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100">
-      <span class="mt-1 block text-xs text-slate-500">Partial payment allowed.</span></label>
-
-    <div>
-      <div class="mb-1 text-sm font-semibold text-slate-700">Method</div>
-      <div class="grid grid-cols-4 gap-2">
-        {% for m in methods %}
-        <label><input type="radio" name="method" value="{{ m.value }}" class="peer sr-only" {{ 'checked' if (method or 'cash') == m.value }}>
-          <span class="block rounded-xl border border-slate-300 py-2.5 text-center text-sm font-semibold text-slate-600 peer-checked:border-brand-700 peer-checked:bg-brand-700 peer-checked:text-white">{{ {"jazzcash":"JazzCash","easypaisa":"Easypaisa","bank":"Bank","cash":"Cash"}[m.value] }}</span></label>
-        {% endfor %}
-      </div>
+    <div id="online-extra" class="mt-3 hidden divide-y divide-[#F0F0F2] rounded-2xl bg-canvas">
+      <label class="flex min-h-[52px] items-center justify-between gap-3 px-4 text-[15px]">
+        <span class="shrink-0 text-muted">{{ _("TXN ID") }}</span>
+        <input name="reference" value="{{ reference or '' }}" placeholder="{{ _('Optional') }}" class="min-w-0 flex-1 bg-transparent text-end text-[17px] focus:outline-none">
+      </label>
+      <label class="flex min-h-[52px] cursor-pointer items-center justify-between gap-3 px-4 text-[15px]">
+        <span class="text-muted">{{ _("Screenshot") }}</span><span id="proof-name" class="font-semibold text-brand-700">{{ _("Add photo") }}</span>
+        <input id="proof" type="file" name="proof" accept="image/*" class="sr-only">
+      </label>
     </div>
-    {% include "staff/_paid_by.html" %}
-    {{ ui.field("Reference / TXN ID (online)", "reference", value=reference, placeholder="Optional") }}
-    <label class="block"><span class="mb-1 block text-sm font-semibold text-slate-700">Proof photo</span>
-      <input type="file" name="proof" accept="image/*" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700"></label>
-  </div>
+  </section>
 
-  <button class="w-full rounded-xl bg-brand-700 py-4 text-lg font-bold text-white shadow active:bg-brand-800">Save & get receipt</button>
-  <p class="text-center text-xs text-slate-500">Saved payments can't be edited or deleted without the owner's approval.</p>
+  <details class="rounded-[22px] bg-white px-4 py-3.5" {{ 'open' if paid_by }}>
+    <summary class="flex cursor-pointer list-none items-center justify-between text-[15px]"><span class="text-muted">{{ _("Handed over by") }}</span><span id="who" class="font-medium">{{ paid_by or st.name.split()[0] ~ ' (' ~ _('student') ~ ')' }}</span></summary>
+    <div class="mt-3">{% include "staff/_paid_by.html" %}</div>
+  </details>
+
+  <button class="h-[54px] w-full rounded-full bg-brand-600 text-[17px] font-semibold text-white active:bg-brand-700">{{ _("Save payment") }}</button>
+  <p class="text-center text-[13px] text-muted">{{ _("Only the owner can change a saved payment.") }}</p>
 </form>
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script>
-  // Pre-fill the amount with the selected month's balance.
   (() => {
-    const amt = document.getElementById('amount');
+    const amt = document.getElementById('amount'), month = document.getElementById('month');
     if (!amt) return;
-    const sync = () => { const r = document.querySelector('input[name=invoice_id]:checked'); if (r && !amt.dataset.touched) amt.value = r.dataset.balance; };
-    amt.addEventListener('input', () => amt.dataset.touched = '1');
-    document.querySelectorAll('input[name=invoice_id]').forEach((r) => r.addEventListener('change', () => { delete amt.dataset.touched; sync(); }));
-    if (!amt.value) sync();
+    const balance = () => +(month.tagName === 'SELECT' ? month.selectedOptions[0].dataset.balance : month.dataset.balance);
+    let mode = amt.value && +amt.value !== balance() ? 'part' : 'full';
+    const paint = () => {
+      document.querySelectorAll('.mode').forEach((b) => {
+        const on = b.dataset.mode === mode;
+        b.classList.toggle('bg-white', on); b.classList.toggle('shadow-card', on); b.classList.toggle('text-muted', !on);
+        b.setAttribute('aria-checked', on);
+      });
+      if (mode === 'full') amt.value = balance();
+      amt.readOnly = mode === 'full';
+    };
+    document.querySelectorAll('.mode').forEach((b) => b.addEventListener('click', () => {
+      mode = b.dataset.mode; paint(); if (mode === 'part') { amt.select(); amt.focus(); }
+    }));
+    month.addEventListener?.('change', paint);
+    if (!amt.value) amt.value = balance();
+    paint();
+    const extra = document.getElementById('online-extra');
+    const showExtra = () => extra.classList.toggle('hidden', document.querySelector('input[name=method]:checked').value === 'cash');
+    document.querySelectorAll('input[name=method]').forEach((r) => r.addEventListener('change', showExtra));
+    showExtra();
+    const proof = document.getElementById('proof');
+    proof.addEventListener('change', () => { document.getElementById('proof-name').textContent = proof.files[0] ? {{ _('Added ✓') | tojson }} : {{ _('Add photo') | tojson }}; });
+    const pb = document.getElementById('paid_by');
+    pb?.addEventListener('input', () => { document.getElementById('who').textContent = pb.value || {{ _('Student') | tojson }}; });
   })();
 </script>
 {% endblock %}

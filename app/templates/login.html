@@ -1,58 +1,69 @@
 {% extends "base.html" %}
-{% block title %}Login · {{ app_name }}{% endblock %}
+{% block title %}{{ _("Sign in") }} · {{ app_name }}{% endblock %}
+{% block main_cls %}p-0{% endblock %}
+{% block header %}{% endblock %}
+
 {% block content %}
-<div class="flex min-h-[85vh] flex-col justify-center">
-  <div class="mb-8 text-center">
-    <img src="/static/icons/icon-192.png" alt="" class="mx-auto mb-4 h-20 w-20 rounded-2xl shadow">
-    <h1 class="text-3xl font-extrabold text-brand-800">{{ app_name }}</h1>
-    <p class="mt-1 text-slate-500">Hostel ka poora hisaab, aap ke phone par</p>
+<div class="relative flow-root min-h-screen bg-navy">
+  {# Photos, slowly cross-fading #}
+  <div role="img" aria-label="{{ _('Photos of the hostel') }}" class="absolute inset-x-0 top-0 h-[470px] overflow-hidden">
+    <img src="/static/img/hostel.jpg" alt="" class="hero-photo slide" style="object-position: 46% center">
+    <img src="/static/img/room.jpg" alt="" class="hero-photo slide slide-2">
+    <div class="absolute inset-x-0 bottom-0 h-64" style="background: linear-gradient(to bottom, rgba(10,37,64,0), rgba(10,37,64,.72) 40%, rgba(10,37,64,.94))"></div>
   </div>
 
-  {% if error %}
-  <div class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{{ error }}</div>
-  {% endif %}
+  <div class="pt-safe absolute end-4 top-3 z-10">{{ ui.lang_switch("bg-black/25 text-white backdrop-blur") }}</div>
 
-  <form method="post" action="/login" class="space-y-4 rounded-2xl bg-white p-5 shadow-sm">
-    <label class="block">
-      <span class="mb-1 block text-sm font-semibold text-slate-600">Phone number</span>
-      <input name="phone" type="tel" inputmode="tel" autocomplete="username" required
-             value="{{ phone or '' }}" placeholder="03XX XXXXXXX"
-             class="w-full rounded-xl border border-slate-300 px-4 py-3 text-lg focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100">
-    </label>
-    <label class="block">
-      <span class="mb-1 block text-sm font-semibold text-slate-600">Password</span>
-      <input name="password" type="password" autocomplete="current-password" required
-             class="w-full rounded-xl border border-slate-300 px-4 py-3 text-lg focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100">
-    </label>
-    <button class="w-full rounded-xl bg-brand-700 py-3.5 text-lg font-bold text-white shadow active:bg-brand-800">
-      Login
-    </button>
-  </form>
-
-  {% if demo %}
-  <div class="mt-6">
-    <div class="mb-2 flex items-center justify-between px-1">
-      <span class="text-sm font-bold text-slate-700">Demo accounts · tap to log in</span>
-      <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-600">password: {{ demo[0].password }}</span>
-    </div>
-    <div class="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-900/5">
-      {% for d in demo %}
-      {% set kind = d.role.split()[0] %}
-      <form method="post" action="/login">
-        <input type="hidden" name="phone" value="{{ d.phone }}"><input type="hidden" name="password" value="{{ d.password }}">
-        <button class="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
-          <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-extrabold
-            {{ 'bg-brand-700 text-white' if kind == 'Owner' else 'bg-sky-100 text-sky-800' if kind == 'Manager' else 'bg-amber-100 text-amber-800' }}">{{ kind[0] }}</span>
-          <span class="min-w-0 flex-1">
-            <span class="block truncate font-semibold text-slate-900">{{ d.role | replace("IBH Boys ", "") }}</span>
-            <span class="block truncate text-xs text-slate-500">{{ d.name }}</span>
-          </span>
-          <span class="shrink-0 font-mono text-sm tabular-nums text-slate-600">{{ d.phone }}</span>
-        </button>
-      </form>
-      {% endfor %}
-    </div>
+  <div class="pointer-events-none absolute inset-x-6 top-[330px] text-white">
+    <p class="text-[15px] font-semibold" style="text-shadow: 0 1px 8px rgba(0,0,0,.5)">{{ (org_name or "Hostels, Islamabad") | tr }}</p>
+    <h1 class="mt-1 text-[40px] font-bold leading-none tracking-[-1.2px]" style="text-shadow: 0 2px 12px rgba(0,0,0,.45)">{{ app_name }}</h1>
   </div>
-  {% endif %}
+
+  <div class="rise relative mt-[452px] min-h-[calc(100vh-452px)] rounded-t-[28px] bg-white px-6 pb-10 pt-7">
+    <p class="text-[17px] text-muted">{{ _("Sign in with your mobile number.") }}</p>
+
+    {% if error %}
+    <p role="alert" class="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-[15px] font-medium text-red-700">{{ error }}</p>
+    {% endif %}
+
+    <form method="post" action="/login" class="mt-5 flex flex-col gap-3">
+      <label class="flex flex-col gap-1.5 text-[15px] font-medium">{{ _("Mobile number") }}
+        <input name="phone" type="tel" inputmode="tel" autocomplete="username" required value="{{ phone or '' }}" placeholder="{{ _('03XX XXXXXXX') }}"
+               class="h-[52px] rounded-[14px] border border-[#C7C7CC] bg-canvas px-4 text-[17px] font-normal focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100">
+      </label>
+      <label class="flex flex-col gap-1.5 text-[15px] font-medium">{{ _("Password") }}
+        <input name="password" type="password" autocomplete="current-password" required
+               class="h-[52px] rounded-[14px] border border-[#C7C7CC] bg-canvas px-4 text-[17px] font-normal focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100">
+      </label>
+      <button class="mt-2 h-[54px] rounded-full bg-brand-600 text-[17px] font-semibold text-white active:bg-brand-700">{{ _("Sign in") }}</button>
+    </form>
+    <p class="mt-4 text-center text-[15px] text-muted">{{ _("Forgot your password? Ask the hostel office.") }}</p>
+
+    {% if demo %}
+    <details class="mt-8 rounded-2xl bg-canvas">
+      <summary class="flex h-12 cursor-pointer list-none items-center justify-between px-4 text-[15px] font-medium">
+        {{ _("Demo accounts") }} <span class="text-muted">{{ _("password {p}", p=demo[0].password) }}</span></summary>
+      <div class="divide-y divide-black/5 pb-1">
+        {% for d in demo %}
+        <form method="post" action="/login">
+          <input type="hidden" name="phone" value="{{ d.phone }}"><input type="hidden" name="password" value="{{ d.password }}">
+          <button class="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 text-start active:bg-black/5">
+            <span class="min-w-0"><span class="block truncate text-[15px] font-medium">{% set rp = d.role.split(" - ", 1) %}{{ _(rp[0]) }}{% if rp | length > 1 %} · {{ rp[1] | replace("IBH Boys ", "") }}{% endif %}</span>
+              <span class="block truncate text-[13px] text-muted">{{ d.name }}</span></span>
+            <span class="text-brand-700">{{ _("Sign in") }}</span>
+          </button>
+        </form>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
+  </div>
 </div>
+<style>
+  .slide { animation: zoom 15s ease-in-out infinite alternate; }
+  .slide-2 { opacity: 0; animation: fadeSlide 14s linear infinite; }
+  @keyframes zoom { to { transform: scale(1.08); } }
+  @keyframes fadeSlide { 0%, 42% { opacity: 0; } 50%, 92% { opacity: 1; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .slide, .slide-2 { animation: none; } }
+</style>
 {% endblock %}

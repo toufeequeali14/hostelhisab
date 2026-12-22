@@ -12,6 +12,7 @@ from app.models import (
     Expense,
     ExpenseCategory,
     FeeInvoice,
+    InvoiceStatus,
     MaintenanceTicket,
     Payment,
     PaymentComplaint,
@@ -184,3 +185,18 @@ def pending_approvals_count(session: Session, org_id: int) -> int:
     from app.services.online import pending_count
 
     return er + ex + mt + pending_count(session, org_id)
+
+
+def month_paid_count(session: Session, hostel_ids: list[int], month: str) -> dict:
+    """This month: active students whose fee is fully paid vs the rest (partial or unpaid, or no invoice yet)."""
+    if not hostel_ids:
+        return {"paid": 0, "remaining": 0, "total": 0, "pct": 0}
+    total = session.exec(select(func.count(Student.id)).where(
+        Student.hostel_id.in_(hostel_ids), Student.status == StudentStatus.active,
+        Student.deleted_at.is_(None))).one()
+    paid = session.exec(select(func.count(FeeInvoice.id)).join(Student, Student.id == FeeInvoice.student_id).where(
+        FeeInvoice.hostel_id.in_(hostel_ids), FeeInvoice.month == month, FeeInvoice.status == InvoiceStatus.paid,
+        Student.status == StudentStatus.active, Student.deleted_at.is_(None))).one()
+    paid = min(paid, total)
+    return {"paid": paid, "remaining": total - paid, "total": total,
+            "pct": round(100 * paid / total) if total else 0}

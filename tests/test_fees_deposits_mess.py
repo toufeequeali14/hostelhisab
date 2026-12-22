@@ -43,7 +43,7 @@ def test_owner_fees_hostel_selector_filters_and_is_remembered(client, session):
     page = client.get("/fees").text  # remembered in the session
     assert _link(s2) in page and _link(s1) not in page
     dash = client.get("/owner").text  # dashboard follows the same selection
-    assert f"Aaj ki collection · {h2.name.split()[-1]}" in dash
+    assert f'href="/owner?h={h2.id}" aria-current="true"' in dash
 
     page = client.get("/fees?h=all").text
     assert _link(s1) in page and _link(s2) in page

@@ -1,19 +1,39 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
-{% block title %}Payment sent{% endblock %}
-{% block heading %}Payment sent{% endblock %}
+{% block title %}{{ _("One last step") }} · {{ app_name }}{% endblock %}
+{% block main_cls %}p-0{% endblock %}
+{% block help_cls %}px-5 pb-4{% endblock %}
+{% block header %}{% endblock %}
 
 {% block content %}
-<div class="mt-8 flex flex-col items-center text-center">
-  <span class="grid h-20 w-20 place-items-center rounded-full bg-amber-100 text-amber-600 ring-8 ring-amber-50">{{ ui.icon("clock", "h-10 w-10") }}</span>
-  <h1 class="mt-5 text-2xl font-extrabold">Owner verify karega</h1>
-  <p class="mt-2 max-w-xs text-slate-500"><b class="text-slate-800">{{ op.amount | pkr }}</b> via {{ labels[op.method.value] }} for {{ inv.month | month }}. When the owner sees it in his account, your fee updates and you get a receipt.</p>
-  <div class="mt-4 rounded-xl px-4 py-2 text-sm font-bold {{ 'bg-emerald-50 text-emerald-800' if not left_after else 'bg-amber-50 text-amber-800' }}">
-    {% if not left_after %}After verification: {{ inv.month | month }} PAID in full{% else %}After verification: PARTIAL · {{ left_after | pkr }} still due{% endif %}
+<div class="relative min-h-screen pb-10">
+  <div aria-hidden="true" class="absolute inset-x-0 top-0 h-[330px] overflow-hidden">
+    <img src="/static/img/hostel.jpg" alt="" class="hero-photo" style="object-position: 46% 35%">
+    <div class="absolute inset-0" style="background: linear-gradient(to bottom, rgba(10,37,64,.70), rgba(10,37,64,.92))"></div>
   </div>
+
+  <div class="pt-safe relative flex flex-col items-center px-6 pt-[72px] text-center text-white">
+    <svg width="88" height="88" viewBox="0 0 88 88" role="img" aria-label="Payment sent" class="pop">
+      <circle cx="44" cy="44" r="42" fill="#1D7A35"/>
+      <path d="M27 45l11 11 23-25" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="40" class="draw"/>
+    </svg>
+    <h1 class="mt-[22px] text-[30px] font-bold tracking-[-.7px]">{{ _("One last step") }}</h1>
+    <p class="mt-2 text-[17px] leading-snug text-[#DCE6F2]">{{ _("Send your screenshot to the owner") }}</p>
+  </div>
+
+  <div class="rise relative mx-5 mt-14 rounded-[22px] bg-white p-5 shadow-lift" style="animation-delay: .15s">
+    <div class="flex justify-between border-b border-[#F0F0F2] pb-3.5 text-[15px]"><span class="text-muted">{{ _("Amount") }}</span><span class="font-semibold tabular-nums">{{ op.amount | pkr }}</span></div>
+    <div class="flex justify-between pt-3.5 text-[15px]"><span class="text-muted">{{ _("Status") }}</span><span class="font-semibold text-[#B25000]">{{ _("Waiting for owner") }}</span></div>
+    <a href="{{ wa_owner }}" target="_blank" rel="noopener" class="mt-5 flex h-[54px] items-center justify-center gap-2.5 rounded-full bg-[#25D366] text-[17px] font-semibold text-[#08341A]">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l1.7-5A9 9 0 1 1 8 19.3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9 10c0 3 2 5 5 5l1.5-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z" fill="currentColor"/></svg>
+      Send on WhatsApp</a>
+    <a href="/student" class="mt-2.5 flex h-12 items-center justify-center text-[17px] text-brand-700">{{ _("Done") }}</a>
+  </div>
+  <p class="relative mx-8 mt-5 text-center text-[15px] leading-snug text-muted">{{ _("Your fee shows as paid once the owner checks it.") }}</p>
 </div>
-<div class="mt-8 space-y-2">
-  {{ ui.wa_button(wa_owner, "Tell owner on WhatsApp") }}
-  <a href="/student" class="block rounded-xl bg-white py-3.5 text-center font-bold text-slate-700 ring-1 ring-slate-200">Back to home</a>
-</div>
+<style>
+  .pop { animation: pop .55s ease both; } .draw { animation: draw .5s .35s ease both; }
+  @keyframes pop { 0% { transform: scale(.5); opacity: 0; } 70% { transform: scale(1.08); } }
+  @keyframes draw { from { stroke-dashoffset: 40; } }
+  @media (prefers-reduced-motion: reduce) { .pop, .draw { animation: none; } }
+</style>
 {% endblock %}

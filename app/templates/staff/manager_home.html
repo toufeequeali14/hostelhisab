@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Home") }} · {{ app_name }}{% endblock %}
+{% block main_cls %}p-0{% endblock %}
+{% block help_cls %}px-5 pb-4{% endblock %}
+{% block header %}{% endblock %}
+
+{# Manager home, same order as the owner's:
+   1 hostel + menu · 2 money today · 3 who paid this month · 4 the three daily jobs · 5 to do
+   6 beds and repairs · 7 today's payments (so he sees what he just recorded). #}
+{% block content %}
+<div class="relative px-5 pb-8">
+  <div aria-hidden="true" class="absolute inset-x-0 top-0 h-[290px] overflow-hidden">
+    <img src="/static/img/hostel.jpg" alt="" class="hero-photo" style="object-position: 46% 35%">
+    <div class="absolute inset-0" style="background: linear-gradient(to bottom, rgba(10,37,64,.72), rgba(10,37,64,.90))"></div>
+  </div>
+
+  <div class="pt-safe relative">
+    <header class="flex h-[60px] items-center justify-between gap-2">
+      <div class="min-w-0 text-white">
+        <p class="text-[13px] font-medium uppercase tracking-[.4px] text-[#DCE6F2]">{{ _("Manager") }}</p>
+        <p class="truncate text-[17px] font-semibold">{{ hostel.name }}</p>
+      </div>
+      <div class="flex shrink-0 items-center gap-2">{{ ui.lang_switch() }}{{ ui.menu_button() }}</div>
+    </header>
+
+    <section aria-label="{{ _('Collection') }}" class="mt-4 text-white">
+      <p class="text-[15px] text-[#DCE6F2]">{{ _("Collected today") }}</p>
+      <p class="mt-1.5 text-[52px] font-bold leading-none tracking-[-1.8px] tabular-nums">{{ f.today_total | pkr }}</p>
+      {% if f.today_total %}<p class="mt-2 text-[13px] text-[#DCE6F2]">{{ _("Cash {cash} · Online {online}", cash=f.today_cash | pkr, online=f.today_online | pkr) }}</p>{% endif %}
+      <div class="mt-5 h-1.5 overflow-hidden rounded-full bg-white/20"><div class="bar h-full rounded-full bg-[#4DA3FF]" style="width: {{ [f.month_pct, 100] | min }}%"></div></div>
+      <p class="mt-2.5 text-[13px] text-[#DCE6F2]">{{ _("This month") }} <b class="font-semibold text-white tabular-nums">{{ f.month_invoice_paid | pkr }}</b> {{ _("of {amount}", amount=f.month_expected | pkr) }}</p>
+    </section>
+
+    <section aria-label="{{ _(term('Students')) }}" class="rise mt-7 rounded-[22px] bg-white p-[18px]" style="box-shadow: 0 12px 30px rgba(10,37,64,.12)">
+      <div class="grid grid-cols-2 gap-3">
+        <a href="/fees?status=paid">
+          <p class="text-[13px] text-muted">{{ _("{who} paid", who=_(term('Students'))) }}</p>
+          <p class="mt-1 text-[32px] font-bold tracking-[-.8px] text-[#1D7A35] tabular-nums">{{ pc.paid }}</p>
+        </a>
+        <a href="/fees?status=unpaid" class="border-s border-[#F0F0F2] ps-4">
+          <p class="text-[13px] text-muted">{{ _("Remaining") }}</p>
+          <p class="mt-1 text-[32px] font-bold tracking-[-.8px] text-[#B25000] tabular-nums">{{ pc.remaining }}</p>
+        </a>
+      </div>
+      <div aria-hidden="true" class="mt-3.5 h-2 overflow-hidden rounded-full bg-[#F7D9BF]"><div class="bar h-full bg-[#1D7A35]" style="width: {{ pc.pct }}%"></div></div>
+      <p class="mt-2 text-[13px] text-muted">{{ _("{n} {who} in {where}", n=pc.total, who=_(term('students')), where=hostel.name | hshort) }}</p>
+    </section>
+
+    <nav aria-label="{{ _('Quick actions') }}" class="rise mt-3.5 grid grid-cols-3 gap-2.5" style="animation-delay: .06s">
+      {% for href, icon, bg, label in [
+           ("/fees?status=unpaid", "cash", "#1D7A35", _("Record payment")),
+           ("/hostels/" ~ hostel.id ~ "/students/new", "user-plus", "#0071E3", _("Add {who}", who=_(term('student')))),
+           ("/expenses/new", "receipt", "#C93400", _("Add expense"))] %}
+      <a href="{{ href }}" class="flex flex-col items-center gap-2 rounded-[18px] bg-white px-1.5 py-3.5 active:bg-black/[.03]">
+        <span aria-hidden="true" class="grid h-10 w-10 place-items-center rounded-full text-white" style="background: {{ bg }}">{{ ui.icon(icon, "h-5 w-5") }}</span>
+        <span class="text-center text-[13px] font-semibold leading-tight">{{ label }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+
+    <h2 class="mb-2 ms-1 mt-7 text-[20px] font-bold tracking-[-.3px]">{{ _("To do") }}</h2>
+    {% if todo %}
+    <div class="rise divide-y divide-[#F0F0F2] overflow-hidden rounded-[18px] bg-white" style="animation-delay: .12s">
+      {% for r in todo %}
+      {% if r.href == '#make-fees' %}
+      <form method="post" action="/hostels/{{ hostel.id }}/invoices/generate">
+        <button class="flex min-h-[64px] w-full items-center gap-3 px-4 py-2.5 text-start active:bg-black/[.03]">
+      {% else %}
+      <a href="{{ r.href }}" class="flex min-h-[64px] items-center gap-3 px-4 py-2.5 active:bg-black/[.03]">
+      {% endif %}
+          <span aria-hidden="true" class="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg text-[13px] font-bold text-white" style="background: {{ r.bg }}">{{ r.icon }}</span>
+          <span class="min-w-0 flex-1"><span class="block text-[17px]">{{ r.title }}</span><span class="block text-[13px] text-muted">{{ r.sub }}</span></span>
+          <span class="text-[17px] font-semibold tabular-nums" style="color: {{ r.color }}">{{ r.value }}</span>
+          <svg class="flip" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="#C7C7CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      {% if r.href == '#make-fees' %}</button></form>{% else %}</a>{% endif %}
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="flex items-center gap-3 rounded-[18px] bg-white px-4 py-[18px] text-[17px]">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1D7A35"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      {{ _("All done for now") }}
+    </div>
+    {% endif %}
+
+    <div class="rise mt-3.5 grid grid-cols-2 gap-2.5" style="animation-delay: .18s">
+      <a href="/students" class="rounded-[18px] bg-white px-4 py-3.5">
+        <p class="text-[13px] text-muted">{{ _("Empty beds") }}</p>
+        <p class="mt-1 text-[26px] font-bold tabular-nums">{{ f.empty_beds }}</p>
+      </a>
+      <a href="/repairs" class="rounded-[18px] bg-white px-4 py-3.5">
+        <p class="text-[13px] text-muted">{{ _("Open repairs") }}</p>
+        <p class="mt-1 text-[26px] font-bold tabular-nums">{{ open_repairs }}</p>
+      </a>
+    </div>
+
+    <div class="mb-2 ms-1 mt-7 flex items-baseline justify-between">
+      <h2 class="text-[20px] font-bold tracking-[-.3px]">{{ _("Today's payments") }}</h2>
+      <a href="/payments" class="text-[15px] text-brand-700">{{ _("All") }}</a>
+    </div>
+    <div class="divide-y divide-[#F0F0F2] overflow-hidden rounded-[18px] bg-white">
+      {% for p, st in todays[:8] %}
+      <a href="/payments/{{ p.id }}/receipt" class="flex min-h-[56px] items-center gap-3 px-4 py-2 active:bg-black/[.03]">
+        <span class="min-w-0 flex-1"><span class="block truncate text-[17px]">{{ st.name }}</span>
+          <span class="block text-[13px] text-muted">{{ p.created_at | dt('%I:%M %p') }} · {{ _(p.method.value | capitalize) if p.method.value != 'jazzcash' else 'JazzCash' }}{% if p.kind.value == 'deposit' %} · {{ _("Deposit") }}{% endif %}</span></span>
+        <span class="text-[17px] font-semibold tabular-nums">{{ p.amount | pkr }}</span>
+      </a>
+      {% else %}
+      <p class="px-4 py-4 text-[15px] text-muted">{{ _("No payments yet today.") }}</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+<style>
+  .bar { transform-origin: left; animation: grow .9s .15s ease both; }
+  [dir=rtl] .bar { transform-origin: right; }
+  @keyframes grow { from { transform: scaleX(0); } }
+  @media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
+</style>
+{% endblock %}

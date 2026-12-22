@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, Request
 from sqlmodel import Session, select
 
-from app.auth import require_staff
+from app.auth import require_perm
 from app.db import get_session
 from app.models import ApprovalStatus, Expense, Hostel, Organization, Payment, PaymentKind, Student, User
 from app.scoping import allowed_hostel_ids, pick_hostels
@@ -70,7 +70,7 @@ def whatsapp_text(org_name: str, day: date, hostels: list[Hostel], figs: dict, t
 
 @router.get("/report/daily")
 def daily_report(request: Request, day: date | None = None, h: str | None = None,
-                 user: User = Depends(require_staff), session: Session = Depends(get_session)):
+                 user: User = Depends(require_perm("reports")), session: Session = Depends(get_session)):
     ids, selected = pick_hostels(request, session, user, h)
     today = fees.today_pkt()
     day = min(day or today, today)
@@ -86,3 +86,52 @@ def daily_report(request: Request, day: date | None = None, h: str | None = None
         "chip_hostels": all_hostels, "selected": selected,
         "wa": whatsapp_link(org.owner_phone, whatsapp_text(org.name, day, hostels, figs, total)),
     })
+
+
+# ---------- Reports (owner): money in vs out per hostel, today or this month, plus overdue ----------
+
+
+@router.get("/reports")
+def reports_page(request: Request, period: str = "month", user: User = Depends(require_perm("reports")),
+                 session: Session = Depends(get_session)):
+    from sqlalchemy import func
+
+    from app.models import ApprovalStatus as AS
+    from app.models import Room
+
+    ids = allowed_hostel_ids(session, user)
+    hostels = session.exec(select(Hostel).where(Hostel.id.in_(ids)).order_by(Hostel.id)).all()
+    period = "today" if period == "today" else "month"
+    t0, t1 = (fees.pkt_day_bounds_utc(fees.today_pkt()) if period == "today"
+              else fees.pkt_month_bounds_utc(fees.current_month()))
+
+    def by_hostel(rows):
+        return {hid: int(v or 0) for hid, v in rows}
+
+    money_in = by_hostel(session.exec(
+        select(Payment.hostel_id, func.sum(Payment.amount)).where(
+            Payment.hostel_id.in_(ids), Payment.deleted_at.is_(None), Payment.created_at >= t0,
+            Payment.created_at < t1).group_by(Payment.hostel_id)).all())
+    money_out = by_hostel(session.exec(
+        select(Expense.hostel_id, func.sum(Expense.amount)).where(
+            Expense.hostel_id.in_(ids), Expense.deleted_at.is_(None), Expense.created_at >= t0,
+            Expense.created_at < t1, Expense.approval_status.in_([AS.auto_approved, AS.approved]))
+        .group_by(Expense.hostel_id)).all())
+    top = max([*money_in.values(), *money_out.values(), 1])
+    rows = [{"hostel": h, "in": money_in.get(h.id, 0), "out": money_out.get(h.id, 0)} for h in hostels]
+
+    dues = fees.dues_by_student(session, ids, overdue_only=True)
+    overdue = []
+    hmap = {h.id: h for h in hostels}
+    for st, room in session.exec(select(Student, Room).join(Room, Room.id == Student.room_id, isouter=True)
+                                 .where(Student.id.in_(list(dues)), Student.deleted_at.is_(None))).all():
+        d = dues[st.id]
+        overdue.append({"st": st, "room": room, "balance": d["balance"], "months": d["months"],
+                        "wa": whatsapp_link(st.guardian_phone or st.phone,
+                                            fees.reminder_whatsapp(st, hmap[st.hostel_id], d["balance"], d["months"]))})
+    overdue.sort(key=lambda x: -x["balance"])
+    total_in, total_out = sum(money_in.values()), sum(money_out.values())
+    return render(request, "ops/reports.html", {
+        "period": period, "rows": rows, "top": top, "total_in": total_in, "total_out": total_out,
+        "overdue": overdue[:12], "overdue_count": len(overdue), "overdue_total": sum(x["balance"] for x in overdue),
+        "month": fees.current_month()})

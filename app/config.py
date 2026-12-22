@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     default_approval_limit: int = 5000
 
     groq_api_key: str = ""
+    groq_model: str = "llama-3.3-70b-versatile"
 
     # Demo only: show the seeded logins (with password) on the login page as tap-to-login buttons.
     # Turn OFF (DEMO_LOGINS=false) before any real hostel uses the app.
@@ -30,6 +31,11 @@ class Settings(BaseSettings):
 
     # Session cookie: secure only when served over HTTPS (production).
     session_https_only: bool = False
+
+    # Daily WhatsApp report: a background loop builds it at each owner's chosen time (Settings).
+    report_scheduler: bool = True
+    # Public address put in the report's links, e.g. https://hostelhisab-production.up.railway.app
+    public_url: str = ""
 
     @property
     def hostel_name_list(self) -> list[str]:

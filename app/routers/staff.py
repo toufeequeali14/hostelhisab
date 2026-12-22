@@ -7,12 +7,14 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
-from app.auth import Forbidden, require_manager, require_staff
+from app.auth import Forbidden, get_current_user, require_boss, require_manager, require_perm
 from app.db import get_session
+from app.i18n import t
 from app.models import (
     EditRequest,
     FeeInvoice,
     Hostel,
+    MaintenanceTicket,
     Payment,
     PaymentComplaint,
     PaymentMethod,
@@ -21,6 +23,7 @@ from app.models import (
     Room,
     Student,
     StudentStatus,
+    TicketStatus,
     User,
 )
 from app.scoping import get_hostel_or_403, get_student_or_403
@@ -80,35 +83,89 @@ def hostel_page(request: Request, session: Session, user: User, hostel: Hostel):
 
 
 @router.get("/more")
-def more(request: Request, user: User = Depends(require_staff), session: Session = Depends(get_session)):
+def more(request: Request, user: User = Depends(get_current_user), session: Session = Depends(get_session)):
+    """The menu: account, history, the hostel's other screens, owner settings. Built per role."""
+    from app.auth import home_path
     from app.scoping import allowed_hostel_ids
 
-    ids = allowed_hostel_ids(session, user)
+    ids = allowed_hostel_ids(session, user) if user.role != Role.student else (
+        [user.hostel_id] if user.hostel_id else [])
     hostels = session.exec(select(Hostel).where(Hostel.id.in_(ids)).order_by(Hostel.id)).all()
-    return render(request, "more.html", {"hostels": hostels,
-                                         "t": metrics.totals(metrics.hostel_figures(session, ids))})
+    complaints = session.exec(select(func.count(PaymentComplaint.id)).where(
+        PaymentComplaint.organization_id == user.organization_id,
+        PaymentComplaint.status == "open")).one() if user.role == Role.owner else 0
+    labels = {"manager": "Manager", "staff": "Staff", "technician": "Technician", "student": "Student",
+              "owner": "Owner"}
+    return render(request, "more.html", {"hostels": hostels, "complaints": complaints, "home": home_path(user),
+                                         "role_label": labels[user.role.value]})
 
 
 @router.get("/manager")
 def manager_home(request: Request, user: User = Depends(require_manager),
                  session: Session = Depends(get_session)):
-    return hostel_page(request, session, user, get_hostel_or_403(session, user, user.hostel_id or 0))
+    """Manager home, same order as the owner's: money today -> who paid -> the three daily jobs ->
+    his to-do list -> beds and repairs -> today's payments."""
+    from app.services import cash
+
+    hostel = get_hostel_or_403(session, user, user.hostel_id or 0)
+    hid = hostel.id
+    f = metrics.hostel_figures(session, [hid])[hid]
+    today = fees.today_pkt()
+    start, end = fees.pkt_day_bounds_utc(today)
+    todays = session.exec(
+        select(Payment, Student).join(Student, Student.id == Payment.student_id)
+        .where(Payment.hostel_id == hid, Payment.deleted_at.is_(None), Payment.created_at >= start,
+               Payment.created_at < end).order_by(Payment.created_at.desc())).all()
+    rows = cash.recent(session, [hid])
+    today_cash = next((r for r in rows if r["is_today"]), None)
+    open_repairs = session.exec(select(func.count(MaintenanceTicket.id)).where(
+        MaintenanceTicket.hostel_id == hid,
+        MaintenanceTicket.status.in_([TicketStatus.reported, TicketStatus.assigned, TicketStatus.in_progress]))).one()
+    invoices_missing = session.exec(select(func.count(Student.id)).where(
+        Student.hostel_id == hid, Student.status == StudentStatus.active, Student.deleted_at.is_(None),
+        ~Student.id.in_(select(FeeInvoice.student_id).where(FeeInvoice.month == fees.current_month())))).one()
+    waiting = session.exec(select(func.count(EditRequest.id)).where(
+        EditRequest.hostel_id == hid, EditRequest.status == RequestStatus.pending)).one()
+
+    todo = []  # (href, icon, bg, title, sub, value, color)
+    if invoices_missing:
+        todo.append(("#make-fees", "Rs", "#C93400", t("Make this month's fees"),
+                     t("{n} students have no fee for {month} yet", n=invoices_missing,
+                       month=fees.month_label(fees.current_month())), invoices_missing, "#B25000"))
+    missed = sum(1 for r in rows if r["missing"])
+    if missed:
+        todo.append(("/cash", "Rs", "#D70015", t("Cash not handed over"), t("Earlier days, still with you"),
+                     missed, "#D70015"))
+    if today_cash and today_cash["handover"] is None and today_cash["expected"] > 0:
+        todo.append(("/cash", "Rs", "#1D7A35", t("Hand over today's cash"), t("Before you leave tonight"),
+                     pkr(today_cash["expected"]), "#1D1D1F"))
+    if f["defaulters"]:
+        todo.append(("/fees?status=unpaid", "Rs", "#0071E3", t("Overdue fees"), t("Remind them on WhatsApp"),
+                     f["defaulters"], "#1D1D1F"))
+    if waiting:
+        todo.append(("/payments", "✓", "#6E6E73", t("Waiting for the owner"), t("Your change requests"),
+                     waiting, "#6E6E73"))
+    keys = ("href", "icon", "bg", "title", "sub", "value", "color")
+    return render(request, "staff/manager_home.html", {
+        "hostel": hostel, "f": f, "todays": todays, "open_repairs": open_repairs,
+        "pc": metrics.month_paid_count(session, [hid], fees.current_month()),
+        "todo": [dict(zip(keys, r, strict=True)) for r in todo]})
 
 
 @router.get("/hostels/{hostel_id}")
-def hostel_home(hostel_id: int, request: Request, user: User = Depends(require_staff),
+def hostel_home(hostel_id: int, request: Request, user: User = Depends(require_boss),
                 session: Session = Depends(get_session)):
     return hostel_page(request, session, user, get_hostel_or_403(session, user, hostel_id))
 
 
 @router.post("/hostels/{hostel_id}/invoices/generate")
-def generate_invoices(hostel_id: int, request: Request, user: User = Depends(require_staff),
+def generate_invoices(hostel_id: int, request: Request, user: User = Depends(require_perm("fees")),
                       session: Session = Depends(get_session)):
     hostel = get_hostel_or_403(session, user, hostel_id)
     month = fees.current_month()
     n = fees.generate_invoices(session, user, [hostel.id], month)
     session.commit()
-    flash(request, f"{n} invoices generated for {fees.month_label(month)}" if n
+    flash(request, t("{n} invoices generated for {month}", n=n, month=fees.month_label(month)) if n
           else "All invoices for this month already exist")
     return RedirectResponse(f"/hostels/{hostel.id}", status_code=303)
 
@@ -118,7 +175,7 @@ def generate_invoices(hostel_id: int, request: Request, user: User = Depends(req
 
 @router.get("/hostels/{hostel_id}/students")
 def students_list(hostel_id: int, request: Request, q: str = "", status: str = "active", dues: str = "",
-                  user: User = Depends(require_staff), session: Session = Depends(get_session)):
+                  user: User = Depends(require_perm("students", "fees")), session: Session = Depends(get_session)):
     hostel = get_hostel_or_403(session, user, hostel_id)
     query = select(Student, Room).join(Room, Room.id == Student.room_id, isouter=True).where(
         Student.hostel_id == hostel.id, Student.deleted_at.is_(None))
@@ -138,17 +195,85 @@ def students_list(hostel_id: int, request: Request, q: str = "", status: str = "
     if request.headers.get("HX-Request"):
         return render(request, "staff/_student_rows.html", ctx)
     ctx["rooms"] = _room_usage(session, hostel.id)
+    # Per bed: paid / due (this month, not late yet) / overdue, for the colour-coded room grid.
+    overdue = fees.dues_by_student(session, [hostel.id], overdue_only=True)
+    in_room: dict[int, list] = {}
+    for st in session.exec(select(Student).where(Student.hostel_id == hostel.id, Student.deleted_at.is_(None),
+                                                 Student.status == StudentStatus.active).order_by(Student.name)):
+        state = "overdue" if st.id in overdue else "due" if st.id in due_map else "paid"
+        in_room.setdefault(st.room_id, []).append({"st": st, "state": state,
+                                                   "balance": due_map.get(st.id, {}).get("balance", 0)})
+    ctx["in_room"] = in_room
+    ctx["beds_free"] = sum(r["free"] for r in ctx["rooms"])
+    ctx["switch_hostels"] = _my_hostels(session, user)
     return render(request, "staff/students.html", ctx)
 
 
-@router.get("/hostels/{hostel_id}/students/new")
-def student_new_form(hostel_id: int, request: Request, user: User = Depends(require_staff),
+def _my_hostels(session: Session, user: User) -> list[Hostel]:
+    from app.scoping import allowed_hostel_ids
+
+    return list(session.exec(select(Hostel).where(Hostel.id.in_(allowed_hostel_ids(session, user)))
+                             .order_by(Hostel.id)))
+
+
+def _pick_one(request: Request, session: Session, user: User, h: str | None) -> int | None:
+    """The hostel to open: the one asked for, else the one picked on the dashboard, else the only one."""
+    from app.scoping import pick_hostels
+
+    ids, selected = pick_hostels(request, session, user, h)
+    return selected or (ids[0] if len(ids) == 1 else None)
+
+
+@router.get("/students")
+def students_tab(request: Request, h: str | None = None, user: User = Depends(require_perm("students", "fees")),
+                 session: Session = Depends(get_session)):
+    """Bottom-bar "Students": the rooms of the chosen hostel (first hostel when "All" is chosen)."""
+    hid = _pick_one(request, session, user, h) or _my_hostels(session, user)[0].id
+    return RedirectResponse(f"/hostels/{hid}/students", status_code=303)
+
+
+@router.get("/students/new")
+def student_new_pick(request: Request, h: str | None = None, user: User = Depends(require_perm("students")),
                      session: Session = Depends(get_session)):
+    """Home "Add student": straight to the form, or first ask which hostel."""
+    hid = _pick_one(request, session, user, h)
+    if hid:
+        return RedirectResponse(f"/hostels/{hid}/students/new", status_code=303)
+    return render(request, "staff/pick_hostel.html", {"hostels": _my_hostels(session, user),
+                                                      "next": "/hostels/{id}/students/new"})
+
+
+@router.get("/payments")
+def payment_history(request: Request, h: str | None = None, month: str | None = None,
+                    user: User = Depends(require_perm("fees")), session: Session = Depends(get_session)):
+    """Every payment received (fees and deposits), newest first, with who received it."""
+    from app.scoping import allowed_hostel_ids, pick_hostels
+
+    ids, selected = pick_hostels(request, session, user, h)
+    month = month if month and len(month) == 7 else fees.current_month()
+    start, end = fees.pkt_month_bounds_utc(month)
+    rows = session.exec(
+        select(Payment, Student, User).join(Student, Student.id == Payment.student_id)
+        .join(User, User.id == Payment.received_by_user_id)
+        .where(Payment.hostel_id.in_(ids), Payment.deleted_at.is_(None),
+               Payment.created_at >= start, Payment.created_at < end)
+        .order_by(Payment.created_at.desc())).all()
+    return render(request, "staff/payments.html", {
+        "rows": rows, "month": month, "prev": fees.shift_month(month, -1),
+        "next": fees.shift_month(month, 1) if month < fees.current_month() else None,
+        "total": sum(p.amount for p, _, _ in rows), "selected": selected,
+        "chip_hostels": session.exec(select(Hostel).where(Hostel.id.in_(allowed_hostel_ids(session, user)))
+                                     .order_by(Hostel.id)).all()})
+
+
+@router.get("/hostels/{hostel_id}/students/new")
+def student_new_form(hostel_id: int, request: Request, room_id: int | None = None,
+                     user: User = Depends(require_perm("students")), session: Session = Depends(get_session)):
     hostel = get_hostel_or_403(session, user, hostel_id)
     rooms = [r for r in _room_usage(session, hostel.id) if r["free"] > 0]
     return render(request, "staff/student_new.html", {
         "hostel": hostel, "rooms": rooms, "today": fees.today_pkt().isoformat(),
-        "form": {"security_deposit": fees.default_deposit(session, hostel.organization_id)}})
+        "form": {"security_deposit": fees.default_deposit(session, hostel.organization_id), "room_id": room_id}})
 
 
 @router.post("/hostels/{hostel_id}/students/new")
@@ -158,7 +283,7 @@ def student_create(
     guardian_phone: str = Form(""), home_city: str = Form(""), room_id: int = Form(...),
     joining_date: date = Form(...), monthly_fee: int = Form(...), security_deposit: int = Form(0),
     photo: UploadFile | None = File(None),
-    user: User = Depends(require_staff), session: Session = Depends(get_session),
+    user: User = Depends(require_perm("students")), session: Session = Depends(get_session),
 ):
     from app.auth import hash_password
 
@@ -198,12 +323,13 @@ def student_create(
     audit.record(session, actor=user, action="create", entity=st)
     fees.generate_invoices(session, user, [hostel.id], fees.current_month())
     session.commit()
-    flash(request, f"{st.name} added to Room {room.number}. Student login: {phone} / password {initial_pw}")
+    flash(request, t("{name} added to Room {room}. Student login: {phone} / password {pw}", name=st.name,
+                      room=room.number, phone=phone, pw=initial_pw))
     return RedirectResponse(f"/students/{st.id}", status_code=303)
 
 
 @router.get("/students/{student_id}")
-def student_profile(student_id: int, request: Request, user: User = Depends(require_staff),
+def student_profile(student_id: int, request: Request, user: User = Depends(require_perm("students", "fees")),
                     session: Session = Depends(get_session)):
     st = get_student_or_403(session, user, student_id)
     invoices = fees.student_invoices(session, st.id)
@@ -233,13 +359,14 @@ def student_profile(student_id: int, request: Request, user: User = Depends(requ
 
 @router.get("/students/{student_id}/pay")
 def payment_form(student_id: int, request: Request, invoice_id: int | None = None,
-                 user: User = Depends(require_staff), session: Session = Depends(get_session)):
+                 user: User = Depends(require_perm("fees")), session: Session = Depends(get_session)):
     st = get_student_or_403(session, user, student_id)
     open_invs = [i for i in fees.student_invoices(session, st.id) if i["balance"] > 0]
     open_invs.reverse()  # oldest first
     selected = invoice_id or (open_invs[0]["inv"].id if open_invs else None)
     return render(request, "staff/payment_new.html", {
-        "st": st, "open_invs": open_invs, "selected": selected, "methods": list(PaymentMethod)})
+        "st": st, "open_invs": open_invs, "selected": selected, "methods": list(PaymentMethod),
+        "room": session.get(Room, st.room_id) if st.room_id else None})
 
 
 @router.post("/students/{student_id}/pay")
@@ -247,7 +374,7 @@ def payment_create(
     student_id: int, request: Request, invoice_id: int = Form(...), amount: int = Form(...),
     method: PaymentMethod = Form(PaymentMethod.cash), reference: str = Form(""),
     paid_by: str = Form(""), proof: UploadFile | None = File(None),
-    user: User = Depends(require_staff), session: Session = Depends(get_session),
+    user: User = Depends(require_perm("fees")), session: Session = Depends(get_session),
 ):
     st = get_student_or_403(session, user, student_id)
     inv = session.get(FeeInvoice, invoice_id)
@@ -264,14 +391,14 @@ def payment_create(
         return render(request, "staff/payment_new.html", {
             "st": st, "open_invs": open_invs, "selected": invoice_id, "methods": list(PaymentMethod),
             "error": str(e), "amount": amount, "method": method.value, "reference": reference,
-            "paid_by": paid_by},
+            "paid_by": paid_by, "room": session.get(Room, st.room_id) if st.room_id else None},
             status_code=400)
     session.commit()
     return RedirectResponse(f"/payments/{p.id}/receipt?new=1", status_code=303)
 
 
 @router.get("/payments/{payment_id}/receipt")
-def payment_receipt(payment_id: int, request: Request, new: int = 0, user: User = Depends(require_staff),
+def payment_receipt(payment_id: int, request: Request, new: int = 0, user: User = Depends(require_perm("fees")),
                     session: Session = Depends(get_session)):
     p = _payment_or_403(session, user, payment_id)
     st = session.get(Student, p.student_id)
@@ -286,7 +413,7 @@ def payment_receipt(payment_id: int, request: Request, new: int = 0, user: User 
 
 
 @router.get("/payments/{payment_id}/edit")
-def payment_edit_form(payment_id: int, request: Request, user: User = Depends(require_staff),
+def payment_edit_form(payment_id: int, request: Request, user: User = Depends(require_perm("fees")),
                       session: Session = Depends(get_session)):
     p = _payment_or_403(session, user, payment_id)
     return render(request, "staff/payment_edit.html", {
@@ -297,7 +424,7 @@ def payment_edit_form(payment_id: int, request: Request, user: User = Depends(re
 def payment_edit_request(
     payment_id: int, request: Request, amount: str = Form(""), method: str = Form(""),
     reference: str = Form(""), delete: str = Form(""), reason: str = Form(""),
-    user: User = Depends(require_staff), session: Session = Depends(get_session),
+    user: User = Depends(require_perm("fees")), session: Session = Depends(get_session),
 ):
     p = _payment_or_403(session, user, payment_id)
     if p.deleted_at:
@@ -333,7 +460,7 @@ def payment_edit_request(
 
 
 @router.get("/hostels/{hostel_id}/defaulters")
-def defaulters(hostel_id: int, request: Request, user: User = Depends(require_staff),
+def defaulters(hostel_id: int, request: Request, user: User = Depends(require_perm("fees")),
                session: Session = Depends(get_session)):
     hostel = get_hostel_or_403(session, user, hostel_id)
     due_map = fees.dues_by_student(session, [hostel.id], overdue_only=True)
@@ -350,7 +477,7 @@ def defaulters(hostel_id: int, request: Request, user: User = Depends(require_st
 
 
 @router.get("/students/{student_id}/checkout")
-def checkout_form(student_id: int, request: Request, user: User = Depends(require_staff),
+def checkout_form(student_id: int, request: Request, user: User = Depends(require_perm("students")),
                   session: Session = Depends(get_session)):
     st = get_student_or_403(session, user, student_id)
     balance = fees.student_balance(session, st.id)
@@ -361,7 +488,7 @@ def checkout_form(student_id: int, request: Request, user: User = Depends(requir
 
 @router.post("/students/{student_id}/checkout")
 def checkout(student_id: int, request: Request, override: str = Form(""),
-             user: User = Depends(require_staff), session: Session = Depends(get_session)):
+             user: User = Depends(require_perm("students")), session: Session = Depends(get_session)):
     st = get_student_or_403(session, user, student_id)
     if st.status != StudentStatus.active:
         raise Forbidden()
@@ -379,7 +506,7 @@ def checkout(student_id: int, request: Request, override: str = Form(""),
     audit.record(session, actor=user, action="checkout", entity=st, before=before)
     session.commit()
     held = fees.deposits_paid(session, [st.id]).get(st.id, 0)
-    flash(request, f"{st.name} checked out. Refund deposit: {pkr(max(held - balance, 0))}")
+    flash(request, t("{name} checked out. Refund deposit: {amount}", name=st.name, amount=pkr(max(held - balance, 0))))
     return RedirectResponse(f"/students/{st.id}", status_code=303)
 
 

@@ -8,7 +8,7 @@ from app.services.fees import today_pkt
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 MEALS = [Meal.breakfast, Meal.lunch, Meal.dinner]
-MEAL_LABELS = {Meal.breakfast: "Nashta", Meal.lunch: "Dopahar", Meal.dinner: "Raat"}
+MEAL_LABELS = {Meal.breakfast: "Breakfast", Meal.lunch: "Lunch", Meal.dinner: "Dinner"}
 MEAL_TIMES = {Meal.breakfast: "7:00 - 9:00 AM", Meal.lunch: "1:00 - 3:00 PM", Meal.dinner: "8:00 - 10:00 PM"}
 MAX_ITEMS_LEN = 120
 

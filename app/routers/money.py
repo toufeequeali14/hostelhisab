@@ -7,8 +7,9 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from app.auth import require_staff
+from app.auth import require_perm
 from app.db import get_session
+from app.i18n import t
 from app.models import (
     FeeInvoice,
     Hostel,
@@ -39,7 +40,7 @@ def _hostels(session: Session, ids: list[int]) -> dict[int, Hostel]:
 
 @router.get("/fees")
 def fees_list(request: Request, month: str = "", status: str = "all", h: str | None = None,
-              user: User = Depends(require_staff), session: Session = Depends(get_session)):
+              user: User = Depends(require_perm("fees")), session: Session = Depends(get_session)):
     ids, selected = pick_hostels(request, session, user, h)
     months = list(session.exec(select(FeeInvoice.month).where(FeeInvoice.hostel_id.in_(ids))
                                .distinct().order_by(FeeInvoice.month.desc())))
@@ -101,7 +102,7 @@ def fees_list(request: Request, month: str = "", status: str = "all", h: str | N
 
 @router.get("/deposits")
 def deposits_list(request: Request, status: str = "all", h: str | None = None,
-                  user: User = Depends(require_staff), session: Session = Depends(get_session)):
+                  user: User = Depends(require_perm("fees")), session: Session = Depends(get_session)):
     ids, selected = pick_hostels(request, session, user, h)
     raw = session.exec(
         select(Student, Room).join(Room, Room.id == Student.room_id, isouter=True)
@@ -125,10 +126,10 @@ def deposits_list(request: Request, status: str = "all", h: str | None = None,
         hostel = hostels[st.hostel_id]
         rows.append({
             "st": st, "room": room, "hostel": hostel, "paid": paid, "left": left, "state": state,
-            "wa": whatsapp_link(st.phone, (
-                f"Assalam-o-Alaikum {st.name},\n{hostel.name} ki taraf se yaad-dihani: aap ka security deposit "
-                f"{pkr(left)} abhi baqi hai (total {pkr(st.security_deposit)}, check-out par wapas milta hai). "
-                f"Meharbani kar ke jama karwa dein aur receipt zaroor lein. Shukriya.")) if left else None,
+            "wa": whatsapp_link(st.phone, t(
+                "Hello {name},\nA reminder from {hostel}: {left} of your security deposit is still due "
+                "(total {total}, refunded at check-out). Please pay it and keep your receipt. Thank you.",
+                name=st.name, hostel=hostel.name, left=pkr(left), total=pkr(st.security_deposit))) if left else None,
         })
     rows.sort(key=lambda r: (STATUS_ORDER[r["state"]], r["hostel"].id, r["room"].number if r["room"] else "",
                              r["st"].name))
@@ -139,7 +140,7 @@ def deposits_list(request: Request, status: str = "all", h: str | None = None,
 
 
 @router.get("/students/{student_id}/deposit")
-def deposit_form(student_id: int, request: Request, user: User = Depends(require_staff),
+def deposit_form(student_id: int, request: Request, user: User = Depends(require_perm("fees")),
                  session: Session = Depends(get_session)):
     st = get_student_or_403(session, user, student_id)
     paid = fees.deposits_paid(session, [st.id]).get(st.id, 0)
@@ -152,7 +153,7 @@ def deposit_create(
     student_id: int, request: Request, amount: int = Form(...),
     method: PaymentMethod = Form(PaymentMethod.cash), reference: str = Form(""),
     paid_by: str = Form(""), proof: UploadFile | None = File(None),
-    user: User = Depends(require_staff), session: Session = Depends(get_session),
+    user: User = Depends(require_perm("fees")), session: Session = Depends(get_session),
 ):
     st = get_student_or_403(session, user, student_id)
     try:

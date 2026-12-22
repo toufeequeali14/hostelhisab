@@ -82,4 +82,5 @@ def test_owner_settings_update_accounts_and_limit(client, session):
     client.cookies.clear()
     login(client, st)
     page = client.get("/student/pay").text
-    assert "0301-5550001" in page and "0345-7654321" not in page
+    assert "/student/pay/jazzcash" in page and "/student/pay/easypaisa" not in page
+    assert "0301-5550001" in client.get("/student/pay/jazzcash").text

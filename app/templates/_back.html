@@ -1,3 +1,3 @@
 {# usage: {% block back %}{% with href="/x" %}{% include "_back.html" %}{% endwith %}{% endblock %} #}
-{% import "_ui.html" as ui %}
-<a href="{{ href }}" class="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white active:bg-white/10" aria-label="Back">{{ ui.icon("back", "h-6 w-6") }}</a>
+<a href="{{ href }}" class="inline-flex h-11 items-center gap-1.5 text-[17px] text-white" aria-label="{{ _('Back') }}">
+  <svg class="flip" width="10" height="17" viewBox="0 0 10 17" aria-hidden="true"><path d="M8.5 1.5L2 8.5l6.5 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ _("Back") }}</a>

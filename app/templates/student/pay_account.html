@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ labels[method] | tr }} · {{ app_name }}{% endblock %}
+{% block main_cls %}p-0{% endblock %}
+{% block help_cls %}px-5 pb-4{% endblock %}
+{% block header %}{% endblock %}
+
+{% block content %}
+<div class="relative min-h-screen px-5 pb-10">
+  <div aria-hidden="true" class="absolute inset-x-0 top-0 h-[230px] overflow-hidden">
+    <img src="/static/img/room.jpg" alt="" class="hero-photo" style="object-position: 50% 40%"><div class="hero-shade"></div>
+  </div>
+
+  <div class="pt-safe relative">
+    <a href="/student/pay" class="mt-4 inline-flex h-11 items-center gap-1.5 text-[17px] text-white">
+      <svg class="flip" width="10" height="17" viewBox="0 0 10 17" aria-hidden="true"><path d="M8.5 1.5L2 8.5l6.5 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ _("Back") }}</a>
+
+    <div class="mt-3.5 flex items-center gap-3.5 text-white">
+      <span aria-hidden="true" class="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[14px] ring-2 ring-white/25" style="background: {{ look[method][0] }}">
+        {% if method == 'bank' %}<svg width="26" height="26" viewBox="0 0 24 24"><path d="M3 9.5L12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        {% else %}<svg width="26" height="26" viewBox="0 0 24 24"><path d="M8 2.5h8a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5zM11 18.5h2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>{% endif %}
+      </span>
+      <div>
+        <h1 class="text-[28px] font-bold tracking-[-.6px]">{{ labels[method] | tr }}</h1>
+        <p class="mt-0.5 text-[15px] text-[#DCE6F2]">{{ _("Send {amount} to this account", amount=target.payable | pkr) }}</p>
+      </div>
+    </div>
+
+    <section aria-label="{{ _('Payment details') }}" class="rise mt-8 divide-y divide-[#F0F0F2] overflow-hidden rounded-[22px] bg-white shadow-lift">
+      {% for k, v, copy in [("Account number" if method == 'bank' else "Send to", account.number, account.number),
+                            ("Account name", account.title, None),
+                            ("Amount", target.payable | pkr, target.payable | string)] %}
+      <div class="flex min-h-[68px] items-center gap-3 px-[18px]">
+        <div class="min-w-0 flex-1">
+          <p class="text-[13px] text-muted">{{ _(k) }}</p>
+          <p class="mt-0.5 truncate text-[17px] font-semibold tabular-nums">{{ v }}</p>
+        </div>
+        {% if copy %}<button type="button" data-copy="{{ copy }}" class="copy h-9 min-w-[76px] rounded-full bg-brand-50 px-3.5 text-[15px] font-semibold text-brand-700">{{ _("Copy") }}</button>{% endif %}
+      </div>
+      {% endfor %}
+    </section>
+
+    {# Step 2: after paying, add proof. Hidden until "I have paid". #}
+    <form id="paid" method="post" action="/student/pay" enctype="multipart/form-data" class="mt-6 {{ '' if open_form else 'hidden' }}">
+      <input type="hidden" name="invoice_id" value="{{ target.inv.id }}">
+      <input type="hidden" name="method" value="{{ method }}">
+      {% if error %}<p role="alert" class="mb-3 rounded-2xl bg-red-50 px-4 py-3 text-[15px] font-medium text-red-700">{{ error | tr }}</p>{% endif %}
+      <div class="divide-y divide-[#F0F0F2] rounded-[22px] bg-white">
+        <label class="flex min-h-[60px] items-center justify-between gap-3 px-[18px] text-[15px]">
+          <span class="text-muted">{{ _("Amount sent") }}</span>
+          <input name="amount" type="number" inputmode="numeric" min="1" max="{{ target.payable }}" required value="{{ amount or target.payable }}"
+                 class="w-32 bg-transparent text-end text-[17px] font-semibold tabular-nums focus:outline-none">
+        </label>
+        <label class="flex min-h-[60px] cursor-pointer items-center justify-between gap-3 px-[18px] text-[15px]">
+          <span class="text-muted">{{ _("Screenshot") }}</span>
+          <span id="shot-name" class="truncate font-semibold text-brand-700">{{ _("Add photo") }}</span>
+          <input id="shot" type="file" name="screenshot" accept="image/*" class="sr-only">
+        </label>
+        <label class="flex min-h-[60px] items-center justify-between gap-3 px-[18px] text-[15px]">
+          <span class="shrink-0 text-muted">{{ _("TXN ID") }}</span>
+          <input name="reference" value="{{ reference or '' }}" placeholder="{{ _('Optional') }}" autocomplete="off"
+                 class="min-w-0 flex-1 bg-transparent text-end text-[17px] font-semibold focus:outline-none">
+        </label>
+      </div>
+      <button class="mt-5 h-[54px] w-full rounded-full bg-brand-600 text-[17px] font-semibold text-white active:bg-brand-700">{{ _("Continue") }}</button>
+    </form>
+
+    <div id="paid-btn" class="mt-6 {{ 'hidden' if open_form }}">
+      <button type="button" onclick="document.getElementById('paid').classList.remove('hidden'); this.parentElement.classList.add('hidden');"
+              class="h-[54px] w-full rounded-full bg-brand-600 text-[17px] font-semibold text-white active:bg-brand-700">{{ _("I have paid") }}</button>
+      <p class="mx-3 mt-[18px] text-center text-[15px] leading-snug text-muted">{{ _("Take a screenshot when the payment is done.") }}</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', () => {
+    try { navigator.clipboard.writeText(b.dataset.copy.replace(/[^0-9A-Za-z]/g, '')); } catch (e) {}
+    b.textContent = {{ _('Copied') | tojson }}; b.classList.add('!bg-[#E7F4EA]', '!text-[#1D7A35]');
+    setTimeout(() => { b.textContent = {{ _('Copy') | tojson }}; b.classList.remove('!bg-[#E7F4EA]', '!text-[#1D7A35]'); }, 1600);
+  }));
+  const shot = document.getElementById('shot');
+  shot?.addEventListener('change', () => {
+    document.getElementById('shot-name').textContent = shot.files[0] ? {{ _('Added ✓') | tojson }} : {{ _('Add photo') | tojson }};
+  });
+</script>
+{% endblock %}

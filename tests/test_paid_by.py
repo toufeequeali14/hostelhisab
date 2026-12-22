@@ -21,7 +21,7 @@ def test_cash_paid_by_father_on_receipt_and_whatsapp(client, session):
     h1 = _h1(session)
     inv, st = _unpaid_invoice(session, h1.id)
     login(client, first_user(session, Role.manager, h1.id))
-    assert "kis ne paise diye" in client.get(f"/students/{st.id}/pay?invoice_id={inv.id}").text
+    assert "Who handed over the money?" in client.get(f"/students/{st.id}/pay?invoice_id={inv.id}").text
     r = client.post(f"/students/{st.id}/pay", data={"invoice_id": inv.id, "amount": 1000, "method": "cash",
                                                      "paid_by": "  Father -   Muhammad   Aslam "},
                     follow_redirects=False)
@@ -41,7 +41,7 @@ def test_blank_paid_by_means_student_himself(client, session):
     client.post(f"/students/{st.id}/pay", data={"invoice_id": inv.id, "amount": 500, "method": "cash"})
     session.rollback()
     p = session.exec(select(Payment).where(Payment.invoice_id == inv.id)).one()
-    assert p.paid_by == "" and f"Paid by: {st.name} (khud)" in fees.receipt_text(session, p)
+    assert p.paid_by == "" and f"Paid by: {st.name} (student)" in fees.receipt_text(session, p)
 
 
 def test_fees_list_shows_payment_date_and_details(client, session):

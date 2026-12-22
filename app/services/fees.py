@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from sqlalchemy import func
 from sqlmodel import Session, select
 
+from app.i18n import localize_date, t
 from app.models import (
     FeeInvoice,
     Hostel,
@@ -38,7 +39,7 @@ def current_month() -> str:
 
 
 def month_label(month: str) -> str:
-    return datetime.strptime(month, "%Y-%m").strftime("%b %Y")
+    return localize_date(datetime.strptime(month, "%Y-%m").strftime("%b %Y"))
 
 
 def shift_month(month: str, delta: int) -> str:
@@ -252,7 +253,7 @@ def clean_paid_by(paid_by: str, student: Student) -> str:
 
 
 def paid_by_label(p: Payment, student: Student) -> str:
-    return p.paid_by or f"{student.name} (khud)"
+    return p.paid_by or f"{student.name} ({t('student')})"
 
 
 # ---------- receipt text ----------
@@ -266,24 +267,25 @@ def receipt_text(session: Session, p: Payment) -> str:
     when = p.created_at.astimezone(PKT).strftime("%d %b %Y, %I:%M %p")
     is_deposit = p.kind == PaymentKind.deposit
     lines = [
-        f"*{hostel.name}* - {'Security Deposit' if is_deposit else 'Fee'} Receipt",
-        f"Receipt #: {p.receipt_no}",
-        f"Student: {student.name}",
-        "For: Security deposit (refundable at check-out)" if is_deposit
-        else f"Month: {month_label(inv.month) if inv else '-'}",
-        f"Amount: {pkr(p.amount)}",
-        f"Method: {p.method.value.capitalize()}" + (f" ({p.reference})" if p.reference else ""),
-        f"Paid by: {paid_by_label(p, student)}",
-        f"Received by: {receiver.name if receiver else '-'}",
-        f"Date: {when}",
+        f"*{hostel.name}* - " + (t("Security deposit receipt") if is_deposit else t("Fee receipt")),
+        t("Receipt #: {no}", no=p.receipt_no),
+        t("Student: {name}", name=student.name),
+        t("For: Security deposit (refunded at check-out)") if is_deposit
+        else t("Month: {month}", month=month_label(inv.month) if inv else "-"),
+        t("Amount: {amount}", amount=pkr(p.amount)),
+        t("Method: {method}", method=t(p.method.value.capitalize())) + (f" ({p.reference})" if p.reference else ""),
+        t("Paid by: {who}", who=paid_by_label(p, student)),
+        t("Received by: {who}", who=receiver.name if receiver else "-"),
+        t("Date: {when}", when=localize_date(when)),
     ]
     if inv:
         bal = invoice_total(inv) - invoice_paid(session, inv.id)
-        lines.append(f"Remaining for {month_label(inv.month)}: {pkr(bal)}" if bal > 0 else "Status: PAID in full")
+        lines.append(t("Still due for {month}: {amount}", month=month_label(inv.month), amount=pkr(bal))
+                     if bal > 0 else t("Status: paid in full"))
     if is_deposit:
         left = student.security_deposit - deposits_paid(session, [student.id]).get(student.id, 0)
-        lines.append(f"Deposit remaining: {pkr(left)}" if left > 0 else "Deposit: FULLY received")
-    lines.append("Agar yeh receipt ghalat hai to app me 'Maine fee de di hai' dabayen.")
+        lines.append(t("Deposit still due: {amount}", amount=pkr(left)) if left > 0 else t("Deposit: fully received"))
+    lines.append(t("If this receipt is wrong, tap \"I already paid\" in the app."))
     return "\n".join(lines)
 
 
@@ -293,7 +295,8 @@ def receipt_whatsapp(session: Session, p: Payment) -> str:
 
 
 def reminder_whatsapp(student: Student, hostel: Hostel, balance: int, months: int) -> str:
-    text = (f"Assalam-o-Alaikum {student.name},\n{hostel.name} ki taraf se yaad-dihani: aap ki fee "
-            f"{pkr(balance)} baqi hai ({months} month{'s' if months > 1 else ''}). "
-            f"Meharbani kar ke jald jama karwa dein aur receipt zaroor lein. Shukriya.")
+    text = t("Hello {name},\nA reminder from {hostel}: your fee of {amount} is due ({months}). "
+             "Please pay soon and keep your receipt. Thank you.",
+             name=student.name, hostel=hostel.name, amount=pkr(balance),
+             months=t("1 month") if months == 1 else t("{n} months", n=months))
     return whatsapp_link(student.phone, text)

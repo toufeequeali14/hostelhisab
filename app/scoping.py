@@ -2,7 +2,7 @@
 
 Every query for hostel-scoped data must go through these helpers.
 - Owner: all hostels in their organization.
-- Manager: only their own hostel.
+- Manager, staff, technician: only their own hostel (what they may do there: auth.can).
 - Student: only their own Student record.
 """
 
@@ -17,7 +17,7 @@ def allowed_hostel_ids(session: Session, user: User) -> list[int]:
         return list(
             session.exec(select(Hostel.id).where(Hostel.organization_id == user.organization_id))
         )
-    if user.role == Role.manager and user.hostel_id:
+    if user.role in (Role.manager, Role.staff, Role.technician) and user.hostel_id:
         return [user.hostel_id]
     return []
 
@@ -40,6 +40,9 @@ def get_student_or_403(session: Session, user: User, student_id: int) -> Student
     if user.role == Role.student:
         if student.user_id != user.id:
             raise Forbidden()
+    elif user.role == Role.technician or (user.role == Role.staff and not (
+            "students" in user.permissions or "fees" in user.permissions)):
+        raise Forbidden()  # technicians and staff without student/fee work never open student records
     elif student.hostel_id not in allowed_hostel_ids(session, user):
         raise Forbidden()
     return student

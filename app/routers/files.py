@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
 from sqlmodel import Session
 
-from app.auth import Forbidden, get_current_user
+from app.auth import Forbidden, can, get_current_user
 from app.db import get_session
 from app.models import Payment, PaymentComplaint, Role, Student, User
 from app.scoping import get_student_or_403
@@ -35,7 +35,7 @@ def payment_proof(pid: int, user: User = Depends(get_current_user), session: Ses
 def complaint_screenshot(cid: int, user: User = Depends(get_current_user),
                          session: Session = Depends(get_session)):
     c = session.get(PaymentComplaint, cid)
-    if c is None or c.organization_id != user.organization_id or user.role == Role.manager:
+    if c is None or c.organization_id != user.organization_id or user.role not in (Role.owner, Role.student):
         raise Forbidden()
     if user.role == Role.student:
         get_student_or_403(session, user, c.student_id)
@@ -47,7 +47,7 @@ def online_screenshot(oid: int, user: User = Depends(get_current_user), session:
     from app.models import OnlinePayment
 
     op = session.get(OnlinePayment, oid)
-    if op is None or op.organization_id != user.organization_id or user.role == Role.manager:
+    if op is None or op.organization_id != user.organization_id or user.role not in (Role.owner, Role.student):
         raise Forbidden()  # the owner verifies; the student sees his own
     if user.role == Role.student:
         get_student_or_403(session, user, op.student_id)
@@ -56,8 +56,8 @@ def online_screenshot(oid: int, user: User = Depends(get_current_user), session:
 
 @router.get("/student/{sid}/photo")
 def student_photo(sid: int, user: User = Depends(get_current_user), session: Session = Depends(get_session)):
-    if user.role == Role.student:
-        raise Forbidden()  # photos: owner + that hostel's manager only
+    if user.role not in (Role.owner, Role.manager):
+        raise Forbidden()  # photos: owner + that hostel's manager only (rule 8)
     st: Student = get_student_or_403(session, user, sid)
     return _send(st.photo)
 
@@ -68,7 +68,7 @@ def expense_receipt(eid: int, user: User = Depends(get_current_user), session: S
     from app.scoping import allowed_hostel_ids
 
     e = session.get(Expense, eid)
-    if e is None or user.role == Role.student or e.hostel_id not in allowed_hostel_ids(session, user):
+    if e is None or not can(user, "expenses") or e.hostel_id not in allowed_hostel_ids(session, user):
         raise Forbidden()
     return _send(e.receipt_image)
 

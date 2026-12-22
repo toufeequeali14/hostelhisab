@@ -5,6 +5,7 @@ from sqlmodel import Session, select
 from app.auth import get_optional_user, home_path, login_user, logout_user, verify_password
 from app.config import get_settings
 from app.db import get_session
+from app.i18n import t
 from app.models import Organization, User
 from app.services import audit
 from app.services.notifications import normalize_pk_phone
@@ -23,7 +24,13 @@ def login_form(request: Request, user: User | None = Depends(get_optional_user),
                session: Session = Depends(get_session)):
     if user:
         return RedirectResponse(home_path(user), status_code=303)
-    return render(request, "login.html", {"demo": _demo_logins(session)})
+    return render(request, "login.html", {"demo": _demo_logins(session), "org_name": _org_name(session)})
+
+
+def _org_name(session: Session) -> str | None:
+    """Name on the sign-in photo. One organisation per deployment for now."""
+    org = session.exec(select(Organization).order_by(Organization.id)).first()
+    return org.name if org else None
 
 
 def _demo_logins(session: Session) -> list[dict]:
@@ -49,7 +56,8 @@ def login(
         return render(
             request,
             "login.html",
-            {"error": "Phone number ya password ghalat hai.", "phone": phone, "demo": _demo_logins(session)},
+            {"error": t("Wrong phone number or password."), "phone": phone, "demo": _demo_logins(session),
+             "org_name": _org_name(session)},
             status_code=400,
         )
 

@@ -1,40 +1,87 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
-{% block title %}More · {{ app_name }}{% endblock %}
-{% block heading %}More{% endblock %}
+{% import "_ui.html" as ui with context %}
+{% block title %}{{ _("Menu") }} · {{ app_name }}{% endblock %}
+{% block header %}{% endblock %}
+{% block main_cls %}px-5 pt-4{% endblock %}
 
+{# The menu (top right on every screen): who you are, then history, then the hostel's other screens,
+   then what only the owner manages. Each role sees only what it may open. #}
 {% block content %}
-{% macro tile(href, icon_name, title, sub, tone) -%}
-<a href="{{ href }}" class="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5 transition active:scale-[.99]">
-  <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl {{ tone }}">{{ ui.icon(icon_name, "h-6 w-6") }}</span>
-  <span class="min-w-0 flex-1"><span class="block font-bold text-slate-900">{{ title }}</span><span class="block truncate text-sm text-slate-500">{{ sub }}</span></span>
-  {{ ui.icon("chevron", "h-5 w-5 text-slate-400") }}
-</a>
-{%- endmacro %}
+{% set role = user.role.value %}
+{% set owner = role == 'owner' %}
+{% set boss = role in ('owner', 'manager') %}
+{% set nm = user.name.split() %}
 
-<div class="space-y-3">
-  {{ tile("/report/daily", "receipt", "Daily report", "Today's cash, online, expenses · send on WhatsApp", "bg-brand-50 text-brand-700") }}
-  {% if user.role.value == 'owner' %}{{ tile("/repairs", "wrench", "Repairs", "Open jobs, costs, repeat problems", "bg-violet-50 text-violet-700") }}
-  {% else %}{{ tile("/fees", "wallet", "Monthly fees", "Who has paid, partial, unpaid", "bg-brand-50 text-brand-700") }}{% endif %}
-  {{ tile("/expenses", "wallet", "Expenses", "Bills, ration, salaries · with receipts", "bg-red-50 text-red-600") }}
-  {{ tile("/deposits", "shield", "Security deposits", (t.deposits | pkr) ~ " held · " ~ t.deposit_due_students ~ " students not fully paid", "bg-sky-50 text-sky-700") }}
-  {{ tile("/mess", "food", "Mess menu", "Weekly menu", "bg-amber-50 text-amber-700") }}
-  {{ tile("/notices", "bell", "Notices & rules", "Post to students · hostel rules", "bg-sky-50 text-sky-700") }}
-  {% if user.role.value == 'owner' %}{{ tile("/owner/audit", "log", "Audit log", "Every change, who did it and when", "bg-slate-100 text-slate-700") }}{% endif %}
-  {% if user.role.value == 'owner' %}{{ tile("/owner/managers", "users", "Managers", "Add, move or block a manager", "bg-sky-50 text-sky-700") }}
-  {{ tile("/owner/settings", "settings", "Settings", "Your JazzCash / Easypaisa / bank, approval limit, deposit", "bg-slate-100 text-slate-700") }}{% endif %}
+<div class="pt-safe flex items-center justify-between">
+  {{ ui.lang_switch("bg-white text-ink") }}
+  <a href="{{ home }}" aria-label="{{ _('Close menu') }}" class="grid h-11 w-11 place-items-center rounded-full bg-white" style="box-shadow: 0 4px 12px rgba(10,37,64,.08)">
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1.5 1.5l11 11M12.5 1.5l-11 11" stroke="#1D1D1F" stroke-width="2" stroke-linecap="round"/></svg>
+  </a>
 </div>
 
-{% if user.role.value == 'owner' %}
-{{ ui.section("Hostels") }}
-<div class="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
-  {% for h in hostels %}
-  <a href="/hostels/{{ h.id }}" class="flex items-center gap-3 px-4 py-3 active:bg-slate-50">
-    <span class="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-600">{{ ui.icon("building", "h-5 w-5") }}</span>
-    <span class="min-w-0 flex-1"><span class="block truncate font-semibold">{{ h.name }}</span><span class="block truncate text-xs text-slate-500">{{ h.address }}</span></span>
-    {{ ui.icon("chevron", "h-4 w-4 text-slate-400") }}
+<section class="mt-3 flex items-center gap-3.5 rounded-[22px] bg-navy p-4 text-white" style="box-shadow: 0 12px 30px rgba(10,37,64,.20)">
+  <span aria-hidden="true" class="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white text-[19px] font-bold text-navy">{{ (nm[0][0] ~ (nm[-1][0] if nm | length > 1 else '')) | upper }}</span>
+  <span class="min-w-0 flex-1">
+    <span class="block truncate text-[20px] font-bold">{{ user.name }}</span>
+    <span class="block truncate text-[15px] text-[#DCE6F2]"><span dir="ltr">0{{ user.phone[2:5] }} {{ user.phone[5:] }}</span> · {% if owner %}{{ _("1 hostel") if hostels | length == 1 else _("{n} hostels", n=hostels | length) }}{% else %}{{ _(role_label) }}{% if hostels %} · {{ hostels[0].name | hshort }}{% endif %}{% endif %}</span>
+  </span>
+</section>
+
+{% macro group(title, rows) -%}
+{% set rows = rows | select | list %}
+{% if rows %}
+<h2 class="mb-2 ms-1 mt-7 text-[13px] font-semibold uppercase tracking-[.4px] text-muted">{{ _(title) }}</h2>
+<div class="divide-y divide-[#F0F0F2] overflow-hidden rounded-[18px] bg-white">
+  {% for href, icon, tint, label, badge in rows %}
+  <a href="{{ href }}" class="flex min-h-[56px] items-center gap-3.5 px-4 active:bg-black/[.03]">
+    <span aria-hidden="true" class="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white" style="background: {{ tint }}">{{ ui.icon(icon, "h-[18px] w-[18px]") }}</span>
+    <span class="flex-1 text-[17px]">{{ label }}</span>
+    {% if badge %}<span class="rounded-full bg-[#D70015] px-2 py-0.5 text-[13px] font-semibold text-white tabular-nums">{{ badge }}</span>{% endif %}
+    <svg class="flip" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="#C7C7CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </a>
   {% endfor %}
 </div>
 {% endif %}
+{%- endmacro %}
+
+{% if role == 'student' %}
+  {{ group("My fee", [
+      ("/student/pay", "wallet", "#0071E3", _("Pay fee"), None),
+      ("/student#history", "clock", "#1D7A35", _("My receipts"), None),
+      ("/student/complaint", "alert", "#D70015", _("Paid but not showing"), None)]) }}
+  {{ group("Hostel", [
+      ("/student/mess", "food", "#C93400", _("Mess menu"), None),
+      ("/student/repair", "wrench", "#5E5CE6", _("Report a problem"), None),
+      ("/student#notices", "bell", "#0A2540", _("Notices and rules"), None)]) }}
+{% else %}
+  {{ group("History", [
+      ("/payments", "clock", "#1D7A35", _("Payment history"), None) if can(user, 'fees'),
+      ("/expenses", "receipt", "#C93400", _("Expense history"), None) if can(user, 'expenses'),
+      ("/work", "camera", "#0A7D6E", _("Work report") if boss else _("My work"), None),
+      ("/owner/audit", "log", "#5E5CE6", _("Activity log"), None) if owner]) }}
+  {{ group("Money", [
+      ("/owner/complaints", "alert", "#D70015", _("Fee complaints"), complaints) if owner,
+      ("/fees", "wallet", "#0071E3", _("Monthly fees"), None) if can(user, 'fees'),
+      ("/cash", "cash", "#1D7A35", _("Cash handover"), None) if can(user, 'cash'),
+      ("/deposits", "shield", "#0A2540", _("Security deposits"), None) if can(user, 'fees'),
+      ("/owner/summary", "moon", "#0A2540", _("Daily WhatsApp report"), None) if owner,
+      ("/report/daily", "chart", "#0A2540", _("Daily report"), None) if can(user, 'reports') and not owner,
+      ("/reports", "chart", "#0071E3", _("Reports"), None) if can(user, 'reports') and not owner]) }}
+  {{ group("Hostel", [
+      ("/repairs", "wrench", "#5E5CE6", _("Repairs"), None) if owner or (role == 'staff' and can(user, 'repairs')),
+      ("/mess", "food", "#C93400", _("Mess menu"), None) if can(user, 'mess'),
+      ("/notices", "bell", "#0A2540", _("Notices and rules"), None) if can(user, 'notices'),
+      ("/work/new", "camera", "#0A7D6E", _("Log work"), None) if role in ('manager', 'staff', 'technician'),
+      ("/owner/assistant", "chat", "#0071E3", _("Ask about your hostels"), None) if owner]) }}
+  {% if owner %}
+  {{ group("Manage", [
+      ("/students", "building", "#0071E3", _("Hostels and rooms"), None),
+      ("/owner/team", "users", "#0A2540", _("Team"), None),
+      ("/owner/settings", "settings", "#6E6E73", _("Settings"), None)]) }}
+  {% endif %}
+{% endif %}
+
+<form method="post" action="/logout" class="mt-7">
+  <button class="h-[54px] w-full rounded-[18px] bg-white text-[17px] font-semibold text-[#D70015] active:bg-black/[.03]">{{ _("Sign out") }}</button>
+</form>
 {% endblock %}

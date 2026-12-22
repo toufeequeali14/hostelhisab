@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Needs attention") }} · {{ app_name }}{% endblock %}
+{% block back %}{% with href="/owner" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}{{ _("Needs attention") }}{% endblock %}
+{% block subheading %}<div class="text-muted">{{ _("Money first, then the rest") }}</div>{% endblock %}
+
+{% block content %}
+{% if not rows %}
+<div class="flex items-center gap-3 rounded-[18px] bg-white px-4 py-[18px] text-[17px]">
+  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1D7A35"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  {{ _("All clear. Nothing needs you today.") }}
+</div>
+{% endif %}
+{% for group, title in [("money", "Cash and fees"), ("you", "Waiting on you")] %}
+{% set items = rows | selectattr("group", "equalto", group) | list %}
+{% if items %}
+<h2 class="mb-2 ms-1 mt-5 text-[13px] font-semibold uppercase tracking-[.4px] text-muted first:mt-1">{{ _(title) }}</h2>
+<div class="divide-y divide-[#F0F0F2] overflow-hidden rounded-[18px] bg-white">
+  {% for r in items %}
+  <a href="{{ r.href }}" class="flex min-h-[64px] items-center gap-3 px-4 py-2.5 active:bg-black/[.03]">
+    <span aria-hidden="true" class="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg text-[13px] font-bold text-white" style="background: {{ r.bg }}">{{ r.icon }}</span>
+    <span class="min-w-0 flex-1"><span class="block text-[17px]">{{ _(r.title) }}</span><span class="block text-[13px] text-muted">{{ _(r.sub) }}</span></span>
+    <span class="text-[17px] font-semibold tabular-nums" style="color: {{ r.color }}">{{ r.value }}</span>
+    <svg class="flip" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="#C7C7CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endfor %}
+{% endblock %}

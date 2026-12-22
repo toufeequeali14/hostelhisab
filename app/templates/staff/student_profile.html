@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
+{% import "_ui.html" as ui with context %}
 {% block title %}{{ st.name }} · {{ app_name }}{% endblock %}
 {% block back %}{% with href="/hostels/" ~ st.hostel_id ~ "/students" %}{% include "_back.html" %}{% endwith %}{% endblock %}
 {% block heading %}{{ st.name }}{% endblock %}
-{% block subheading %}<div class="truncate text-xs text-brand-200">{{ hostel.name }}{% if room %} · Room {{ room.number }}{% endif %}</div>{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{{ hostel.name }}{% if room %} · {{ _("Room {n}", n=room.number) }}{% endif %}</div>{% endblock %}
 
 {% block content %}
 <div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
@@ -16,18 +16,18 @@
     </div>
   </div>
   <div class="mt-4 rounded-xl p-3 {{ 'bg-red-50' if balance else 'bg-emerald-50' }}">
-    <div class="text-xs font-medium {{ 'text-red-700' if balance else 'text-emerald-700' }}">{{ 'Balance due' if balance else 'All fees clear' }}</div>
+    <div class="text-xs font-medium {{ 'text-red-700' if balance else 'text-emerald-700' }}">{{ ('Balance due' if balance else 'All fees clear') | tr }}</div>
     <div class="text-2xl font-extrabold tabular-nums {{ 'text-red-700' if balance else 'text-emerald-700' }}">{{ balance | pkr }}</div>
   </div>
   {% if st.status.value == 'active' %}
   {% if deposit_state != 'collected' %}
   <a href="/students/{{ st.id }}/deposit" class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-sky-50 px-3 py-2.5 text-sm ring-1 ring-sky-200 active:bg-sky-100">
-    <span class="flex items-center gap-2 font-semibold text-sky-900">{{ ui.icon("shield", "h-5 w-5") }} Security deposit: {{ (st.security_deposit - deposit_paid) | pkr }} not received</span>
-    <span class="font-bold text-sky-700">Collect</span></a>
+    <span class="flex items-center gap-2 font-semibold text-sky-900">{{ ui.icon("shield", "h-5 w-5") }} {{ _("Security deposit: {amount} not received", amount=(st.security_deposit - deposit_paid) | pkr) }}</span>
+    <span class="font-bold text-sky-700">{{ _("Collect") }}</span></a>
   {% endif %}
   <div class="mt-3 grid grid-cols-2 gap-2">
-    <a href="/students/{{ st.id }}/pay" class="flex items-center justify-center gap-2 rounded-xl bg-brand-700 py-3.5 font-bold text-white active:bg-brand-800">{{ ui.icon("wallet") }} Record fee</a>
-    <a href="/students/{{ st.id }}/checkout" class="flex items-center justify-center gap-2 rounded-xl bg-slate-100 py-3.5 font-bold text-slate-700 active:bg-slate-200">Check-out</a>
+    <a href="/students/{{ st.id }}/pay" class="flex items-center justify-center gap-2 rounded-xl bg-brand-700 py-3.5 font-bold text-white active:bg-brand-800">{{ ui.icon("wallet") }} {{ _("Record fee") }}</a>
+    <a href="/students/{{ st.id }}/checkout" class="flex items-center justify-center gap-2 rounded-xl bg-slate-100 py-3.5 font-bold text-slate-700 active:bg-slate-200">{{ _("Check-out") }}</a>
   </div>
   {% endif %}
 </div>
@@ -36,23 +36,23 @@
 <dl class="divide-y divide-slate-100 rounded-2xl bg-white text-sm shadow-card ring-1 ring-slate-900/5">
   {% for label, value in [
       ("Phone", st.phone), ("Guardian", st.guardian_phone or '–'), ("CNIC", st.cnic | mask_cnic or '–'),
-      ("Joined", st.joining_date.strftime('%d %b %Y')), ("Monthly fee", st.monthly_fee | pkr),
+      ("Joined", st.joining_date.strftime('%d %b %Y') | localdate), ("Monthly fee", st.monthly_fee | pkr),
       ] %}
-  <div class="flex justify-between gap-4 px-4 py-2.5"><dt class="text-slate-500">{{ label }}</dt><dd class="text-right font-semibold tabular-nums text-slate-800">{{ value }}</dd></div>
+  <div class="flex justify-between gap-4 px-4 py-2.5"><dt class="text-slate-500">{{ _(label) }}</dt><dd class="text-end font-semibold tabular-nums text-slate-800">{{ value }}</dd></div>
   {% endfor %}
-  <div class="flex items-center justify-between gap-4 px-4 py-2.5"><dt class="text-slate-500">Security deposit</dt>
-    <dd class="flex items-center gap-2 text-right"><span class="font-semibold tabular-nums text-slate-800">{{ deposit_paid | pkr }} / {{ st.security_deposit | pkr }}</span>{{ ui.badge(deposit_state) }}</dd></div>
-  {% if st.checkout_date %}<div class="flex justify-between px-4 py-2.5"><dt class="text-slate-500">Checked out</dt><dd class="font-semibold">{{ st.checkout_date.strftime('%d %b %Y') }}</dd></div>{% endif %}
+  <div class="flex items-center justify-between gap-4 px-4 py-2.5"><dt class="text-slate-500">{{ _("Security deposit") }}</dt>
+    <dd class="flex items-center gap-2 text-end"><span class="font-semibold tabular-nums text-slate-800">{{ deposit_paid | pkr }} / {{ st.security_deposit | pkr }}</span>{{ ui.badge(deposit_state) }}</dd></div>
+  {% if st.checkout_date %}<div class="flex justify-between px-4 py-2.5"><dt class="text-slate-500">{{ _("Checked out") }}</dt><dd class="font-semibold">{{ st.checkout_date.strftime('%d %b %Y') | localdate }}</dd></div>{% endif %}
 </dl>
 
 {{ ui.section("Fee history") }}
 <div class="divide-y divide-slate-100 rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
   {% for i in invoices %}
   <div class="flex items-center justify-between px-4 py-3">
-    <div><div class="font-semibold">{{ i.label }}</div><div class="text-xs text-slate-500">Due {{ i.inv.due_date.strftime('%d %b') }} · {{ i.paid | pkr }} of {{ (i.inv.amount_due + i.inv.late_fee) | pkr }}</div></div>
+    <div><div class="font-semibold">{{ i.label }}</div><div class="text-xs text-slate-500">{{ _('Due {day}', day=i.inv.due_date.strftime('%d %b') | localdate) }} · {{ _('{paid} of {total}', paid=i.paid | pkr, total=(i.inv.amount_due + i.inv.late_fee) | pkr) }}</div></div>
     <div class="flex items-center gap-2">
       {{ ui.badge(i.inv.status.value) }}
-      {% if i.balance and st.status.value == 'active' %}<a href="/students/{{ st.id }}/pay?invoice_id={{ i.inv.id }}" class="rounded-lg bg-brand-50 px-2.5 py-1.5 text-xs font-bold text-brand-700">Pay</a>{% endif %}
+      {% if i.balance and st.status.value == 'active' %}<a href="/students/{{ st.id }}/pay?invoice_id={{ i.inv.id }}" class="rounded-lg bg-brand-50 px-2.5 py-1.5 text-xs font-bold text-brand-700">{{ _("Pay") }}</a>{% endif %}
     </div>
   </div>
   {% else %}<div class="p-4">{{ ui.empty("No invoices yet") }}</div>{% endfor %}
@@ -63,13 +63,13 @@
   {% for p in payments %}
   <div class="flex items-center gap-3 px-4 py-3 {{ 'opacity-50' if p.deleted_at }}">
     <a href="/payments/{{ p.id }}/receipt" class="min-w-0 flex-1">
-      <div class="flex items-center gap-2"><span class="font-bold tabular-nums {{ 'line-through' if p.deleted_at }}">{{ p.amount | pkr }}</span>{{ ui.method_chip(p.method) }}{% if p.kind.value == 'deposit' %}<span class="rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700">Deposit</span>{% endif %}</div>
+      <div class="flex items-center gap-2"><span class="font-bold tabular-nums {{ 'line-through' if p.deleted_at }}">{{ p.amount | pkr }}</span>{{ ui.method_chip(p.method) }}{% if p.kind.value == 'deposit' %}<span class="rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700">{{ _("Deposit") }}</span>{% endif %}</div>
       <div class="truncate text-xs text-slate-500">{{ p.created_at | dt('%d %b %Y, %I:%M %p') }} · {{ p.receipt_no }}</div>
-      <div class="truncate text-xs text-slate-500">Paid by {{ p.paid_by or "khud" }} · received by {{ receivers.get(p.received_by_user_id, '–') }}</div>
+      <div class="truncate text-xs text-slate-500">{{ _('Paid by {who}', who=p.paid_by or _('student')) }} · {{ _('received by {name}', name=receivers.get(p.received_by_user_id, '–')) }}</div>
     </a>
-    {% if p.deleted_at %}<span class="text-xs font-semibold text-slate-500">Voided</span>
+    {% if p.deleted_at %}<span class="text-xs font-semibold text-slate-500">{{ _("Voided") }}</span>
     {% elif p.id in pending_edits %}{{ ui.badge("pending") }}
-    {% else %}<a href="/payments/{{ p.id }}/edit" class="grid h-9 w-9 place-items-center rounded-lg text-slate-400 active:bg-slate-100" aria-label="Request change">{{ ui.icon("edit", "h-4 w-4") }}</a>{% endif %}
+    {% else %}<a href="/payments/{{ p.id }}/edit" class="grid h-9 w-9 place-items-center rounded-lg text-slate-400 active:bg-slate-100" aria-label="{{ _('Request change') }}">{{ ui.icon("edit", "h-4 w-4") }}</a>{% endif %}
   </div>
   {% else %}<div class="p-4">{{ ui.empty("No payments yet") }}</div>{% endfor %}
 </div>

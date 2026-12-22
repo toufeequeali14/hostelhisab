@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}{{ _("Team") }} · {{ app_name }}{% endblock %}
+{% block back %}{% with href="/more" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}{{ _("Team") }}{% endblock %}
+{% block subheading %}<div class="text-muted">{{ _("Managers, staff and technicians") }}</div>{% endblock %}
+
+{% set role_color = {"manager": "#0071E3", "staff": "#1D7A35", "technician": "#5E5CE6"} %}
+{% set role_label = {"manager": "Manager", "staff": "Staff", "technician": "Technician"} %}
+
+{# Role picker, trade picker and staff permission ticks: used in the add form and in each edit form. #}
+{% macro role_fields(prefix, role, trade, perms) -%}
+<fieldset>
+  <legend class="mb-2 text-[15px] text-muted">{{ _("Role") }}</legend>
+  <div class="grid grid-cols-3 gap-2">
+    {% for r in roles %}
+    <label>
+      <input type="radio" name="role" value="{{ r.value }}" class="role-pick peer sr-only" data-box="{{ prefix }}" {{ 'checked' if role == r.value }}>
+      <span class="flex h-11 cursor-pointer items-center justify-center rounded-xl border border-[#D2D2D7] text-[15px] font-medium peer-checked:border-2 peer-checked:border-brand-600 peer-checked:bg-brand-50 peer-checked:text-brand-700">{{ _(role_label[r.value]) }}</span>
+    </label>
+    {% endfor %}
+  </div>
+</fieldset>
+<p data-for="{{ prefix }}" data-role="manager" class="role-help text-[13px] text-muted">{{ _("Runs one hostel: students, fees, expenses, repairs, cash. Can't delete or change saved money entries.") }}</p>
+<div data-for="{{ prefix }}" data-role="technician" class="role-help">
+  <label class="block"><span class="mb-1 block text-[15px] text-muted">{{ _("Trade") }}</span>
+    <select name="trade" class="h-11 w-full rounded-xl border border-[#D2D2D7] bg-white px-3 text-[17px]">
+      {% for k, v in trade_labels.items() %}<option value="{{ k.value }}" {{ 'selected' if trade == k.value }}>{{ _(v) }}</option>{% endfor %}
+    </select></label>
+  <p class="mt-1.5 text-[13px] text-muted">{{ _("Sees only the repair jobs given to him. Logs his work with photos. No money, no student details.") }}</p>
+</div>
+<fieldset data-for="{{ prefix }}" data-role="staff" class="role-help">
+  <input type="hidden" name="has_perms" value="1">
+  <legend class="mb-2 text-[15px] text-muted">{{ _("What can this person do?") }}</legend>
+  <div class="divide-y divide-[#F0F0F2] rounded-2xl bg-canvas">
+    {% for key, label in permissions.items() %}
+    <label class="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 px-4 text-[15px]">
+      <span>{{ _(label) }}</span>
+      <input type="checkbox" name="perm" value="{{ key }}" {{ 'checked' if key in perms }} class="h-5 w-5 accent-brand-600">
+    </label>
+    {% endfor %}
+  </div>
+  <p class="mt-1.5 text-[13px] text-muted">{{ _("Every staff member can also log his work with photos (cleaning, guarding, cooking).") }}</p>
+</fieldset>
+{%- endmacro %}
+
+{% block content %}
+{% if error %}<p role="alert" class="mb-3 rounded-2xl bg-red-50 px-4 py-3 text-[15px] font-medium text-red-700">{{ error | tr }}</p>{% endif %}
+
+{% for h in hostels %}
+<h2 class="mb-2 ms-1 mt-6 text-[20px] font-bold tracking-tight first:mt-1">{{ h.name }}</h2>
+<div class="divide-y divide-[#F0F0F2] overflow-hidden rounded-[18px] bg-white">
+  {% for m in members if m.hostel_id == h.id %}{% set nm = m.name.split() %}
+  <details class="group">
+    <summary class="flex min-h-[64px] cursor-pointer list-none items-center gap-3 px-4 py-2.5 {{ 'opacity-60' if not m.is_active }}">
+      <span aria-hidden="true" class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[13px] font-semibold text-white" style="background: {{ role_color[m.role.value] }}">{{ (nm[0][0] ~ (nm[-1][0] if nm | length > 1 else '')) | upper }}</span>
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-[17px]">{{ m.name }}</span>
+        <span class="block truncate text-[13px] text-muted">
+          {{ _(role_label[m.role.value]) }}{% if m.role.value == 'technician' and trades.get(m.id) %} · {{ _(trade_labels[trades[m.id]]) }}{% endif %}{% if m.role.value == 'staff' %} · {{ _("{n} permissions", n=m.permissions | length) }}{% endif %}
+          {% if not m.is_active %} · <b class="text-[#C4211B]">{{ _("blocked") }}</b>{% endif %}
+        </span>
+      </span>
+      <span class="text-[15px] text-brand-700">{{ _("Edit") }}</span>
+    </summary>
+    <form method="post" action="/owner/team/{{ m.id }}" class="space-y-3 bg-canvas/60 px-4 pb-4 pt-2">
+      <p class="font-mono text-[13px] text-muted" dir="ltr">0{{ m.phone[2:5] }}-{{ m.phone[5:] }}</p>
+      {{ ui.field("Name", "name", value=m.name, required=True) }}
+      {{ role_fields("m" ~ m.id, m.role.value, trades.get(m.id, ''), m.permissions) }}
+      <label class="block"><span class="mb-1 block text-[15px] text-muted">{{ _("Hostel") }}</span>
+        <select name="hostel_id" class="h-11 w-full rounded-xl border border-[#D2D2D7] bg-white px-3 text-[17px]">
+          {% for x in hostels %}<option value="{{ x.id }}" {{ 'selected' if x.id == m.hostel_id }}>{{ x.name }}</option>{% endfor %}
+        </select></label>
+      {{ ui.field("New password (leave blank to keep)", "new_password", type="password", attrs='autocomplete="new-password" minlength="' ~ min_password ~ '"') }}
+      <label class="flex items-center gap-3 rounded-xl bg-white p-3">
+        <input type="checkbox" name="active" value="1" {{ 'checked' if m.is_active }} class="h-5 w-5 accent-brand-600">
+        <span class="text-[15px]">{{ _("Can log in") }}<span class="block text-[13px] text-muted">{{ _("Untick to block this person immediately") }}</span></span></label>
+      <button class="h-12 w-full rounded-full bg-brand-600 text-[17px] font-semibold text-white active:bg-brand-700">{{ _("Save") }}</button>
+    </form>
+  </details>
+  {% else %}
+  <p class="px-4 py-4 text-[15px] text-[#B25000]">{{ _("Nobody in this hostel yet") }}</p>
+  {% endfor %}
+</div>
+{% endfor %}
+
+<h2 id="add" class="mb-2 ms-1 mt-8 text-[20px] font-bold tracking-tight">{{ _("Add a person") }}</h2>
+<form method="post" action="/owner/team" class="space-y-3 rounded-[22px] bg-white p-4">
+  {{ role_fields("new", form.role if form else "manager", form.trade if form else "", form.perms if form else []) }}
+  {{ ui.field("Name", "name", value=form.name if form else "", required=True, placeholder="e.g. Bilal Ahmed") }}
+  {{ ui.field("Mobile number (login)", "phone", type="tel", value=form.phone if form else "", required=True, placeholder="03XX-XXXXXXX", attrs='inputmode="tel" autocomplete="off"') }}
+  {{ ui.field("Password", "password", type="password", required=True, placeholder=_("At least {n} characters", n=min_password), attrs='autocomplete="new-password" minlength="' ~ min_password ~ '"') }}
+  <label class="block"><span class="mb-1 block text-[15px] text-muted">{{ _("Hostel") }}</span>
+    <select name="hostel_id" required class="h-11 w-full rounded-xl border border-[#D2D2D7] bg-white px-3 text-[17px]">
+      {% for x in hostels %}<option value="{{ x.id }}" {{ 'selected' if form and form.hostel_id == x.id }}>{{ x.name }}</option>{% endfor %}
+    </select></label>
+  <button class="h-[52px] w-full rounded-full bg-brand-600 text-[17px] font-semibold text-white active:bg-brand-700">{{ _("Add to team") }}</button>
+  <p class="text-center text-[13px] text-muted">{{ _("Everyone else who signs up is a {who}.", who=_(term("student"))) }}</p>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Show the trade picker for technicians and the permission ticks for staff.
+  function showRole(box) {
+    const picked = document.querySelector(`.role-pick[data-box="${box}"]:checked`);
+    document.querySelectorAll(`.role-help[data-for="${box}"]`).forEach((el) => {
+      const on = picked && el.dataset.role === picked.value;
+      el.hidden = !on;
+      el.querySelectorAll('input, select').forEach((i) => { i.disabled = !on; });
+    });
+  }
+  const boxes = new Set([...document.querySelectorAll('.role-pick')].map((r) => r.dataset.box));
+  boxes.forEach(showRole);
+  document.querySelectorAll('.role-pick').forEach((r) => r.addEventListener('change', () => showRole(r.dataset.box)));
+</script>
+{% endblock %}

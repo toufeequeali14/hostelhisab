@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
 
-from app.auth import require_staff, require_student
+from app.auth import require_perm, require_student
 from app.db import get_session
 from app.models import Hostel, Role, User
 from app.scoping import allowed_hostel_ids, get_hostel_or_403, pick_hostels, student_for_user
@@ -23,7 +23,7 @@ def _ctx() -> dict:
 
 
 @router.get("/mess")
-def mess_view(request: Request, h: str | None = None, user: User = Depends(require_staff),
+def mess_view(request: Request, h: str | None = None, user: User = Depends(require_perm("mess")),
               session: Session = Depends(get_session)):
     ids, selected = pick_hostels(request, session, user, h)
     hostels = session.exec(select(Hostel).where(Hostel.id.in_(allowed_hostel_ids(session, user)))
@@ -38,7 +38,7 @@ def mess_view(request: Request, h: str | None = None, user: User = Depends(requi
 
 
 @router.get("/hostels/{hostel_id}/mess/edit")
-def mess_edit_form(hostel_id: int, request: Request, user: User = Depends(require_staff),
+def mess_edit_form(hostel_id: int, request: Request, user: User = Depends(require_perm("mess")),
                    session: Session = Depends(get_session)):
     hostel = get_hostel_or_403(session, user, hostel_id)
     many = user.role == Role.owner and len(allowed_hostel_ids(session, user)) > 1
@@ -47,7 +47,7 @@ def mess_edit_form(hostel_id: int, request: Request, user: User = Depends(requir
 
 
 @router.post("/hostels/{hostel_id}/mess/edit")
-async def mess_edit(hostel_id: int, request: Request, user: User = Depends(require_staff),
+async def mess_edit(hostel_id: int, request: Request, user: User = Depends(require_perm("mess")),
                     session: Session = Depends(get_session)):
     hostel = get_hostel_or_403(session, user, hostel_id)
     form = await request.form()

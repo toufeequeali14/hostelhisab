@@ -8,8 +8,8 @@ python-dotenv>=1.0
 pydantic-settings>=2.4
 itsdangerous>=2.2
 bcrypt>=4.2
+httpx>=0.27  # Groq API (assistant)
 
 # dev
 pytest>=8.3
-httpx>=0.27
 ruff>=0.6

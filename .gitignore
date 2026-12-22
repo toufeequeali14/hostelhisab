@@ -21,3 +21,4 @@ __pycache__/
 # local screenshots / exported guide
 img*.png
 guide.pdf
+*.pdf

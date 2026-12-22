@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
 
-from app.auth import Forbidden, get_current_user, require_staff, require_student
+from app.auth import Forbidden, can, get_current_user, require_perm, require_student, require_team
 from app.db import get_session
+from app.i18n import t as tr
 from app.models import (
     ApprovalStatus,
     EditRequest,
@@ -52,16 +53,28 @@ def _expense_or_403(session: Session, user: User, eid: int) -> Expense:
 
 
 def ticket_for_user(session: Session, user: User, tid: int) -> MaintenanceTicket:
-    """Staff: tickets in their hostels. Student: only tickets they reported."""
+    """Who may open a repair job.
+
+    Owner / manager / staff with "repairs": jobs in their hostels. Technician: only jobs given to him.
+    Student: only jobs he reported.
+    """
     t = session.get(MaintenanceTicket, tid)
     if t is None or t.organization_id != user.organization_id:
         raise Forbidden()
     if user.role == Role.student:
         if t.reported_by_user_id != user.id:
             raise Forbidden()
-    elif t.hostel_id not in allowed_hostel_ids(session, user):
+    elif user.role == Role.technician:
+        if not is_my_job(session, user, t):
+            raise Forbidden()
+    elif not can(user, "repairs") or t.hostel_id not in allowed_hostel_ids(session, user):
         raise Forbidden()
     return t
+
+
+def is_my_job(session: Session, user: User, t: MaintenanceTicket) -> bool:
+    w = session.get(Worker, t.worker_id) if t.worker_id else None
+    return w is not None and w.user_id == user.id and t.hostel_id in allowed_hostel_ids(session, user)
 
 
 # ======================= expenses =======================
@@ -69,7 +82,7 @@ def ticket_for_user(session: Session, user: User, tid: int) -> MaintenanceTicket
 
 @router.get("/expenses")
 def expenses_list(request: Request, month: str = "", cat: str = "", h: str | None = None,
-                  user: User = Depends(require_staff), session: Session = Depends(get_session)):
+                  user: User = Depends(require_perm("expenses")), session: Session = Depends(get_session)):
     ids, selected = pick_hostels(request, session, user, h)
     cur = fees.current_month()
     months = [fees.shift_month(cur, -i) for i in range(6)]
@@ -96,7 +109,7 @@ def expenses_list(request: Request, month: str = "", cat: str = "", h: str | Non
 
 
 @router.get("/expenses/new")
-def expense_form(request: Request, hostel_id: int | None = None, user: User = Depends(require_staff),
+def expense_form(request: Request, hostel_id: int | None = None, user: User = Depends(require_perm("expenses")),
                  session: Session = Depends(get_session)):
     hostels = _hostel_list(session, user)
     sel = request.session.get("hostel_scope")
@@ -108,7 +121,7 @@ def expense_form(request: Request, hostel_id: int | None = None, user: User = De
 @router.post("/expenses/new")
 def expense_create(request: Request, hostel_id: int = Form(...), category: ExpenseCategory = Form(...),
                    amount: int = Form(...), description: str = Form(""), receipt: UploadFile | None = File(None),
-                   user: User = Depends(require_staff), session: Session = Depends(get_session)):
+                   user: User = Depends(require_perm("expenses")), session: Session = Depends(get_session)):
     hostel = get_hostel_or_403(session, user, hostel_id)
     try:
         e = expenses.create_expense(session, actor=user, hostel=hostel, category=category, amount=amount,
@@ -127,7 +140,7 @@ def expense_create(request: Request, hostel_id: int = Form(...), category: Expen
 
 
 @router.get("/expenses/{eid}")
-def expense_detail(eid: int, request: Request, user: User = Depends(require_staff),
+def expense_detail(eid: int, request: Request, user: User = Depends(require_perm("expenses")),
                    session: Session = Depends(get_session)):
     e = _expense_or_403(session, user, eid)
     pending_edit = session.exec(select(EditRequest).where(
@@ -142,7 +155,7 @@ def expense_detail(eid: int, request: Request, user: User = Depends(require_staf
 @router.post("/expenses/{eid}/edit")
 def expense_edit_request(eid: int, request: Request, amount: str = Form(""), description: str = Form(""),
                          delete: str = Form(""), reason: str = Form(""),
-                         user: User = Depends(require_staff), session: Session = Depends(get_session)):
+                         user: User = Depends(require_perm("expenses")), session: Session = Depends(get_session)):
     """Rule 3: managers can't change a saved expense; they ask the owner."""
     e = _expense_or_403(session, user, eid)
     if session.exec(select(EditRequest).where(EditRequest.entity_type == "expense", EditRequest.entity_id == e.id,
@@ -182,7 +195,7 @@ def _ticket_rows(session: Session, tickets) -> dict:
 
 @router.get("/repairs")
 def repairs_list(request: Request, status: str = "open", h: str | None = None,
-                 user: User = Depends(require_staff), session: Session = Depends(get_session)):
+                 user: User = Depends(require_perm("repairs")), session: Session = Depends(get_session)):
     ids, selected = pick_hostels(request, session, user, h)
     all_t = session.exec(select(MaintenanceTicket).where(MaintenanceTicket.hostel_id.in_(ids))
                          .order_by(MaintenanceTicket.created_at.desc())).all()
@@ -192,6 +205,7 @@ def repairs_list(request: Request, status: str = "open", h: str | None = None,
         "confirmed": [t for t in all_t if t.status == TicketStatus.confirmed],
         "all": list(all_t),
     }
+    groups["closed"] = groups["done"] + groups["confirmed"]
     rows = groups.get(status, groups["open"])
     hostels = _hostel_list(session, user)
     return render(request, "ops/repairs.html", {
@@ -202,7 +216,7 @@ def repairs_list(request: Request, status: str = "open", h: str | None = None,
 
 
 @router.get("/repairs/new")
-def repair_form(request: Request, hostel_id: int | None = None, user: User = Depends(require_staff),
+def repair_form(request: Request, hostel_id: int | None = None, user: User = Depends(require_perm("repairs")),
                 session: Session = Depends(get_session)):
     hostels = _hostel_list(session, user)
     return render(request, "ops/repair_new.html", {
@@ -214,7 +228,7 @@ def repair_form(request: Request, hostel_id: int | None = None, user: User = Dep
 def repair_create(request: Request, hostel_id: int = Form(...), room_number: str = Form(""),
                   category: WorkerTrade = Form(WorkerTrade.other), description: str = Form(""),
                   photo: UploadFile | None = File(None),
-                  user: User = Depends(require_staff), session: Session = Depends(get_session)):
+                  user: User = Depends(require_perm("repairs")), session: Session = Depends(get_session)):
     hostel = get_hostel_or_403(session, user, hostel_id)
     room = session.exec(select(Room).where(Room.hostel_id == hostel.id, Room.number == room_number.strip())).first() \
         if room_number.strip() else None
@@ -235,7 +249,7 @@ def repair_create(request: Request, hostel_id: int = Form(...), room_number: str
 
 
 @router.get("/repairs/reports")
-def repair_reports(request: Request, h: str | None = None, user: User = Depends(require_staff),
+def repair_reports(request: Request, h: str | None = None, user: User = Depends(require_perm("repairs")),
                    session: Session = Depends(get_session)):
     ids, selected = pick_hostels(request, session, user, h)
     hostels = _hostel_list(session, user)
@@ -263,7 +277,9 @@ def repair_detail(tid: int, request: Request, user: User = Depends(get_current_u
         else None, "worker": session.get(Worker, t.worker_id) if t.worker_id else None, "workers": workers,
         "reporter": reporter, "steps": repairs.STEPS, "labels": repairs.STATUS_LABELS,
         "trades": repairs.TRADE_LABELS, "cost": repairs.total_cost(t), "can_confirm": repairs.can_confirm(user, t),
-        "is_staff": user.role != Role.student, "limit": approval_limit(session, t.organization_id)})
+        "is_staff": user.role != Role.student, "can_manage": can(user, "repairs"),
+        "back": "/team" if user.role == Role.technician else "/repairs" if user.role != Role.student else "/student",
+        "limit": approval_limit(session, t.organization_id)})
 
 
 def _done(request: Request, t: MaintenanceTicket, msg: str):
@@ -280,7 +296,7 @@ def _fail(request: Request, session: Session, t: MaintenanceTicket, err: Excepti
 @router.post("/repairs/{tid}/assign")
 def repair_assign(tid: int, request: Request, worker_id: str = Form(""), new_name: str = Form(""),
                   new_phone: str = Form(""), new_trade: WorkerTrade = Form(WorkerTrade.other),
-                  user: User = Depends(require_staff), session: Session = Depends(get_session)):
+                  user: User = Depends(require_perm("repairs")), session: Session = Depends(get_session)):
     t = ticket_for_user(session, user, tid)
     try:
         if new_name.strip():
@@ -302,7 +318,7 @@ def repair_assign(tid: int, request: Request, worker_id: str = Form(""), new_nam
 
 @router.post("/repairs/{tid}/start")
 def repair_start(tid: int, request: Request, before_photo: UploadFile | None = File(None),
-                 user: User = Depends(require_staff), session: Session = Depends(get_session)):
+                 user: User = Depends(require_team), session: Session = Depends(get_session)):
     t = ticket_for_user(session, user, tid)
     try:
         repairs.start(session, actor=user, ticket=t, before_photo=_save(before_photo, "repairs"))
@@ -316,7 +332,7 @@ def repair_start(tid: int, request: Request, before_photo: UploadFile | None = F
 def repair_finish(tid: int, request: Request, work_done: str = Form(""), parts_cost: int = Form(0),
                   labour_cost: int = Form(0), after_photo: UploadFile | None = File(None),
                   bill: UploadFile | None = File(None),
-                  user: User = Depends(require_staff), session: Session = Depends(get_session)):
+                  user: User = Depends(require_team), session: Session = Depends(get_session)):
     t = ticket_for_user(session, user, tid)
     try:
         repairs.finish(session, actor=user, ticket=t, work_done=work_done, parts_cost=parts_cost,
@@ -343,7 +359,7 @@ def repair_confirm(tid: int, request: Request, fixed: str = Form("yes"), user: U
     except PermissionError as err:
         raise Forbidden() from err
     session.commit()
-    flash(request, "Shukriya! Marked as fixed." if fixed == "yes" else "Sent back: the problem is not fixed.")
+    flash(request, tr("Thanks! Marked as fixed.") if fixed == "yes" else tr("Sent back: the problem is not fixed."))
     return RedirectResponse("/student" if user.role == Role.student else f"/repairs/{t.id}", status_code=303)
 
 

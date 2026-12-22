@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}{{ _("Work report") }} · {{ app_name }}{% endblock %}
+{% block back %}{% with href=("/team" if mine_only else "/more") %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}{{ _("My work") if mine_only else _("Work report") }}{% endblock %}
+{% block subheading %}<div class="text-muted">{% if start == end %}{{ start.strftime('%A, %d %B') | localdate }}{% else %}{{ start.strftime('%d %b') | localdate }} – {{ end.strftime('%d %b') | localdate }}{% endif %}</div>{% endblock %}
+
+{% block content %}
+{% set extra = "&period=" ~ period ~ ("&person=" ~ person if person and not mine_only else "") %}
+{{ ui.hostel_chips(chip_hostels, selected, "/work", extra) }}
+<nav aria-label="{{ _('Period') }}" class="grid grid-cols-3 gap-0.5 rounded-[10px] bg-[#E3E3E8] p-0.5">
+  {% for key, label in [("today", "Today"), ("week", "7 days"), ("month", "This month")] %}
+  <a href="/work?period={{ key }}{{ ('&person=' ~ person) if person and not mine_only else '' }}" {% if period == key %}aria-current="true"{% endif %}
+     class="flex h-9 items-center justify-center rounded-lg text-[15px] font-semibold {{ 'bg-white shadow-card' if period == key else 'text-muted' }}">{{ _(label) }}</a>
+  {% endfor %}
+</nav>
+
+{% if can_log and not mine_only %}
+<a href="/work/new" class="mt-3 flex h-12 items-center justify-center gap-2 rounded-full bg-white text-[17px] font-semibold text-brand-700">{{ ui.icon("camera", "h-5 w-5") }} {{ _("Log work") }}</a>
+{% endif %}
+
+{% if perf %}
+<h2 class="mb-2 ms-1 mt-6 text-[20px] font-bold tracking-tight">{{ _("Team") }}</h2>
+<div class="divide-y divide-[#F0F0F2] overflow-hidden rounded-[18px] bg-white">
+  {% for r in perf %}{% set u = r.user %}{% set quiet = not r.entries and not r.jobs_done and u.role.value != 'manager' %}
+  <a href="/work?period={{ period }}&person={{ u.id }}" {% if person == u.id %}aria-current="true"{% endif %}
+     class="block px-4 py-3 active:bg-black/[.03] {{ 'bg-brand-50' if person == u.id }}">
+    <div class="flex items-baseline justify-between gap-3">
+      <span class="min-w-0 truncate text-[17px]">{{ u.name }} <span class="text-[13px] text-muted">· {{ _(u.role.value | capitalize) }}{% if chip_hostels | length > 1 %} · {{ hostels[u.hostel_id].name | hshort }}{% endif %}</span></span>
+      {% if quiet %}<span class="shrink-0 text-[13px] font-semibold text-[#C4211B]">{{ _("Nothing sent") }}</span>{% endif %}
+    </div>
+    <div class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px] text-muted tabular-nums">
+      <span>{{ (_("1 entry") if r.entries == 1 else _("{n} entries", n=r.entries)) }}</span>
+      <span>{{ _("{n} photos", n=r.photos) }}</span>
+      {% if u.role.value == 'technician' or r.jobs_done or r.open_jobs %}
+      <span>{{ _("{n} jobs done", n=r.jobs_done) }}{% if r.job_hours %} · {{ _("{h} hrs", h=r.job_hours) }}{% endif %}</span>
+      {% if r.open_jobs %}<span class="text-[#B25000]">{{ _("{n} open", n=r.open_jobs) }}</span>{% endif %}
+      {% endif %}
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% if person %}<a href="/work?period={{ period }}" class="mt-2 flex h-10 items-center justify-center text-[15px] text-brand-700">{{ _("Show everyone") }}</a>{% endif %}
+{% endif %}
+
+<h2 class="mb-2 ms-1 mt-6 text-[20px] font-bold tracking-tight">{{ _("Work done") }}{% if person and not mine_only %} · {{ people[person].name }}{% endif %}</h2>
+{% include "team/_entries.html" %}
+{% endblock %}

@@ -78,7 +78,7 @@ def test_expense_edit_needs_owner_approval(client, session):
 
     client.cookies.clear()
     login(client, first_user(session, Role.owner))
-    assert "Change expense" in client.get("/owner/approvals").text
+    assert e.description in client.get("/owner/approvals").text
     client.post(f"/owner/approvals/edit/{er.id}", data={"decision": "approve"})
     session.rollback()
     assert session.get(Expense, e.id).amount == old - 500
@@ -120,7 +120,7 @@ def test_repair_full_flow_with_approval_and_student_confirm(client, session):
 
     client.cookies.clear()
     login(client, student_user)
-    assert "Kya theek ho gaya" in client.get("/student").text
+    assert "Is it fixed?" in client.get("/student").text
     client.post(f"/repairs/{t.id}/confirm", data={"fixed": "yes"})
     session.rollback()
     t = session.get(MaintenanceTicket, t.id)

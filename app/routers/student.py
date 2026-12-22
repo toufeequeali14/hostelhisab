@@ -9,6 +9,7 @@ from sqlmodel import Session, select
 
 from app.auth import require_student
 from app.db import get_session
+from app.i18n import t
 from app.models import (
     AuditLog,
     FeeInvoice,
@@ -65,6 +66,7 @@ def home(request: Request, user: User = Depends(require_student), session: Sessi
         "food": mess.today_menu(session, st.hostel_id),
         "meal_labels": {m.value: v for m, v in mess.MEAL_LABELS.items()},
         "deposit_paid": fees.deposits_paid(session, [st.id]).get(st.id, 0),
+        "org_name": org.name,
     })
 
 
@@ -114,39 +116,64 @@ def complaint_sent(cid: int, request: Request, user: User = Depends(require_stud
     org = session.get(Organization, st.organization_id)
     hostel = session.get(Hostel, st.hostel_id)
     room = session.get(Room, st.room_id) if st.room_id else None
-    text = (f"*Fee complaint #{c.id}* - {hostel.name}\n"
-            f"Student: {st.name} (Room {room.number if room else '-'})\n"
-            f"Amount paid: {pkr(c.amount_claimed)} via {c.method.value} on {c.date_paid:%d %b %Y}\n"
-            f"Paid to: {c.paid_to or '-'}\n"
-            f"Message: {c.message or '-'}\n"
-            f"App me abhi bhi unpaid dikh raha hai. Meharbani kar ke check karein.")
+    text = t("*Fee complaint #{id}* - {hostel}\nStudent: {name} (Room {room})\nAmount paid: {amount} by {method} "
+             "on {day}\nPaid to: {to}\nMessage: {msg}\nThe app still shows it as unpaid. Please check.",
+             id=c.id, hostel=hostel.name, name=st.name, room=room.number if room else "-",
+             amount=pkr(c.amount_claimed), method=t(c.method.value.capitalize()),
+             day=c.date_paid.strftime("%d %b %Y"), to=c.paid_to or "-", msg=c.message or "-")
     return render(request, "student/complaint_sent.html", {
         "c": c, "wa_owner": whatsapp_link(org.owner_phone, text)})
 
 
 
 
-# ---------- pay the owner online (P8): JazzCash / Easypaisa / bank + screenshot ----------
+# ---------- pay the owner online (P8): choose method -> account -> "I have paid" -> WhatsApp ----------
+
+METHOD_LOOK = {  # colour of the method tile, short line under its name
+    "easypaisa": ("#00A652", "Easypaisa app"),
+    "jazzcash": ("#C8102E", "JazzCash app"),
+    "bank": ("#0A2540", "Any bank app"),
+    "cash": ("#6E6E73", "At the hostel office"),
+}
 
 
 def _pay_ctx(session: Session, st, **extra) -> dict:
+    """The month to pay is the oldest one with money left to send (after claims already waiting)."""
     open_invs = []
     for i in reversed(fees.student_invoices(session, st.id)):  # oldest first
         if i["balance"] > 0:
             i["pending"] = online.pending_for_invoice(session, i["inv"].id)
             i["payable"] = max(i["balance"] - i["pending"], 0)
             open_invs.append(i)
-    payable_invs = [i for i in open_invs if i["payable"] > 0]
-    return {"st": st, "open_invs": open_invs, "accounts": online.accounts(session, st.organization_id),
-            "labels": online.METHOD_LABELS,
-            "selected": extra.pop("selected", None) or (payable_invs[0]["inv"].id if payable_invs else None),
-            **extra}
+    target = next((i for i in open_invs if i["payable"] > 0), None)
+    accts = online.accounts(session, st.organization_id)
+    org = session.get(Organization, st.organization_id)
+    return {"st": st, "target": target, "months_due": len([i for i in open_invs if i["payable"] > 0]),
+            "waiting": sum(i["pending"] for i in open_invs), "accounts": accts,
+            "methods": [a["method"] for a in accts] + ["cash"], "labels": {**online.METHOD_LABELS, "cash": "Cash"},
+            "look": METHOD_LOOK, "org_name": org.name, **extra}
 
 
 @router.get("/pay")
-def pay_form(request: Request, user: User = Depends(require_student), session: Session = Depends(get_session)):
+def pay_method(request: Request, user: User = Depends(require_student), session: Session = Depends(get_session)):
     st = student_for_user(session, user)
     return render(request, "student/pay.html", _pay_ctx(session, st))
+
+
+@router.get("/pay/{method}")
+def pay_account(method: str, request: Request, user: User = Depends(require_student),
+                session: Session = Depends(get_session)):
+    st = student_for_user(session, user)
+    ctx = _pay_ctx(session, st)
+    if method == "cash":
+        manager = session.exec(select(User).where(User.hostel_id == st.hostel_id, User.role == "manager",
+                                                  User.is_active)).first()
+        return render(request, "student/pay_cash.html", {**ctx, "manager": manager,
+                                                         "hostel": session.get(Hostel, st.hostel_id)})
+    account = next((a for a in ctx["accounts"] if a["method"] == method), None)
+    if account is None or ctx["target"] is None:
+        return RedirectResponse("/student/pay", status_code=303)
+    return render(request, "student/pay_account.html", {**ctx, "method": method, "account": account})
 
 
 @router.post("/pay")
@@ -165,9 +192,14 @@ def pay_submit(
                            reference=reference, screenshot=shot)
     except ValueError as e:
         session.rollback()
-        return render(request, "student/pay.html", _pay_ctx(
-            session, st, selected=invoice_id, error=str(e), amount=amount, method=method.value,
-            reference=reference), status_code=400)
+        ctx = _pay_ctx(session, st)
+        account = next((a for a in ctx["accounts"] if a["method"] == method.value), None)
+        if account is None or ctx["target"] is None:
+            flash(request, str(e), "error")
+            return RedirectResponse("/student/pay", status_code=303)
+        return render(request, "student/pay_account.html", {
+            **ctx, "method": method.value, "account": account, "error": str(e), "amount": amount,
+            "reference": reference, "open_form": True}, status_code=400)
     session.commit()
     return RedirectResponse(f"/student/pay/{op.id}/sent", status_code=303)
 
@@ -183,15 +215,14 @@ def pay_sent(oid: int, request: Request, user: User = Depends(require_student),
     hostel = session.get(Hostel, st.hostel_id)
     inv = session.get(FeeInvoice, op.invoice_id)
     room = session.get(Room, st.room_id) if st.room_id else None
-    text = "\n".join([
-        f"*Online fee payment* - {hostel.name}",
-        f"Student: {st.name} (Room {room.number if room else '-'})",
-        f"Month: {fees.month_label(inv.month)}",
-        f"Amount: {pkr(op.amount)} via {online.METHOD_LABELS[op.method.value]} to {op.account}",
+    lines = [
+        f"*Fee paid* · {hostel.name}",
+        f"{st.name}, Room {room.number if room else '-'}",
+        f"{fees.month_label(inv.month)}: {pkr(op.amount)} by {online.METHOD_LABELS[op.method.value]}",
         f"TXN ID: {op.reference or '-'}",
-        "App me verify kar dein. Shukriya.",
-    ])
-    left_after = max(fees.invoice_total(inv) - fees.invoice_paid(session, inv.id) - op.amount, 0)
+    ]
+    if op.screenshot:  # opens only for the owner, after login
+        lines.append(f"Screenshot: {str(request.base_url).rstrip('/')}/files/online/{op.id}")
+    lines.append("Please verify in HostelHisab.")
     return render(request, "student/pay_sent.html", {
-        "op": op, "inv": inv, "left_after": left_after, "labels": online.METHOD_LABELS,
-        "wa_owner": whatsapp_link(org.owner_phone, text)})
+        "op": op, "inv": inv, "wa_owner": whatsapp_link(org.owner_phone, "\n".join(lines))})

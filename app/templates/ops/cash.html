@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}{{ _("Cash handover") }} · {{ app_name }}{% endblock %}
+{% block back %}{% with href="/more" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}{{ _("Cash handover") }}{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-muted">{{ _("Cash in the records vs cash handed over") }}</div>{% endblock %}
+
+{% block content %}
+{% set is_owner = user.role.value == 'owner' %}
+{% if is_owner %}{{ ui.hostel_chips(chip_hostels, selected, "/cash") }}{% endif %}
+
+{# Manager: hand over today's (or a missed day's) cash #}
+{% if not is_owner %}
+{% set open_days = rows | rejectattr("handover") | list %}
+{% if open_days %}
+<form method="post" action="/cash" class="rounded-[22px] bg-white p-5">
+  <p class="text-[15px] text-muted">{{ _("Cash to hand over") }}</p>
+  <p id="exp" class="mt-1 text-[40px] font-bold leading-none tracking-tight tabular-nums">{{ open_days[0].expected | pkr }}</p>
+  <p class="mt-2 text-[13px] text-muted">{{ _("Cash received minus expenses, from the records.") }}</p>
+  <div class="mt-5 divide-y divide-[#F0F0F2] rounded-2xl bg-canvas">
+    <label class="flex min-h-[56px] items-center justify-between gap-3 px-4 text-[15px]">
+      <span class="text-muted">{{ _("Day") }}</span>
+      <select name="day" class="bg-transparent text-end text-[17px] font-semibold focus:outline-none">
+        {% for r in open_days %}<option value="{{ r.day.isoformat() }}" data-expected="{{ r.expected }}">{{ ('Today' if r.is_today else r.day.strftime('%a %d %b') | localdate) | tr }} · {{ r.expected | pkr }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="flex min-h-[56px] items-center justify-between gap-3 px-4 text-[15px]">
+      <span class="text-muted">{{ _("I'm handing over") }}</span>
+      <input id="amt" name="amount" type="number" inputmode="numeric" min="0" required value="{{ open_days[0].expected }}"
+             class="w-32 bg-transparent text-end text-[17px] font-semibold tabular-nums focus:outline-none">
+    </label>
+    <label class="flex min-h-[56px] items-center justify-between gap-3 px-4 text-[15px]">
+      <span class="shrink-0 text-muted">{{ _("Note") }}</span>
+      <input name="note" placeholder="{{ _('Optional') }}" class="min-w-0 flex-1 bg-transparent text-end text-[17px] focus:outline-none">
+    </label>
+  </div>
+  <button class="mt-5 h-[52px] w-full rounded-full bg-brand-600 text-[17px] font-semibold text-white active:bg-brand-700">{{ _("Hand over") }}</button>
+  <p class="mt-3 text-center text-[13px] text-muted">{{ _("Can't be changed after saving. The owner confirms what he receives.") }}</p>
+</form>
+{% endif %}
+{% endif %}
+
+<h2 class="mb-2 ms-1 mt-7 text-[20px] font-bold tracking-tight">{{ _("Last 7 days") }}</h2>
+<div class="divide-y divide-[#F0F0F2] overflow-hidden rounded-[18px] bg-white">
+  {% for r in rows if r.handover or r.missing or r.expected %}
+  {% set h = r.handover %}
+  <div class="px-4 py-3.5">
+    <div class="flex items-baseline justify-between gap-3 text-[15px]">
+      <span class="font-medium">{{ ('Today' if r.is_today else r.day.strftime('%a %d %b') | localdate) | tr }}{% if is_owner and not selected %} · {{ r.hostel.name | hshort }}{% endif %}</span>
+      {% if h and h.short > 0 %}<span class="font-semibold tabular-nums text-[#C4211B]">{{ _("{amount} short", amount=h.short | pkr) }}</span>
+      {% elif h and h.status.value == 'received' %}<span class="font-semibold text-[#1D7A35]">{{ _("Received") }}</span>
+      {% elif h %}<span class="font-semibold text-[#B25000]">{{ _("Waiting for owner") }}</span>
+      {% elif r.missing %}<span class="font-semibold text-[#C4211B]">{{ _("Not handed over") }}</span>
+      {% else %}<span class="text-muted">{{ _("Due tonight") }}</span>{% endif %}
+    </div>
+    <p class="mt-0.5 text-[13px] text-muted tabular-nums">
+      {{ _("Expected {amount}", amount=r.expected | pkr) }}{% if h %} · {{ _("handed over {amount} by {name}", amount=h.handed_over | pkr, name=names.get(h.submitted_by, _('manager'))) }}{% if h.received_amount is not none %} · {{ _("counted {amount}", amount=h.received_amount | pkr) }}{% endif %}{% endif %}
+    </p>
+    {% if h and h.note %}<p class="mt-1 text-[13px] text-muted">"{{ h.note }}"</p>{% endif %}
+    {% if is_owner and h and h.status.value == 'pending' %}
+    <form method="post" action="/cash/{{ h.id }}/receive" class="mt-3 flex items-center gap-2">
+      <label class="flex h-11 flex-1 items-center gap-2 rounded-full bg-canvas px-4 text-[15px]">
+        <span class="text-muted">{{ _("Counted") }}</span>
+        <input name="amount" type="number" inputmode="numeric" min="0" value="{{ h.handed_over }}" aria-label="{{ _('Amount you received') }}"
+               class="min-w-0 flex-1 bg-transparent text-end font-semibold tabular-nums focus:outline-none">
+      </label>
+      <button class="h-11 rounded-full bg-brand-600 px-5 text-[15px] font-semibold text-white">{{ _("Received") }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="px-4 py-4 text-[15px] text-muted">{{ _("No cash this week.") }}</p>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const sel = document.querySelector('select[name=day]'), amt = document.getElementById('amt');
+  sel?.addEventListener('change', () => {
+    const v = sel.selectedOptions[0].dataset.expected;
+    amt.value = v; document.getElementById('exp').textContent = 'Rs ' + Number(v).toLocaleString('en-PK');
+  });
+</script>
+{% endblock %}

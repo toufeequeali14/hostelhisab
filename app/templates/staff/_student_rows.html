@@ -1,19 +1,16 @@
-{% import "_ui.html" as ui %}
-<div class="mb-2 text-xs font-medium text-slate-500">{{ rows | length }} student{{ 's' if rows | length != 1 }}</div>
-<div class="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+<div class="divide-y divide-[#F0F0F2] overflow-hidden rounded-[18px] bg-white">
   {% for st, room in rows %}
   {% set d = due_map.get(st.id) %}
-  <a href="/students/{{ st.id }}" class="flex items-center gap-3 px-4 py-3 active:bg-slate-50">
-    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full {{ 'bg-red-50 text-red-600' if d else 'bg-brand-50 text-brand-700' }} text-sm font-bold">{{ room.number if room else '–' }}</span>
-    <div class="min-w-0 flex-1">
-      <div class="truncate font-semibold text-slate-900">{{ st.name }}</div>
-      <div class="truncate text-xs text-slate-500">{{ st.home_city }} · {{ st.monthly_fee | pkr }}/mo</div>
-    </div>
-    {% if d %}
-    <div class="text-right"><div class="text-sm font-bold tabular-nums text-red-600">{{ d.balance | pkr }}</div><div class="text-[11px] text-slate-400">{{ d.months }} month{{ 's' if d.months > 1 }}</div></div>
-    {% else %}{{ ui.badge("paid") }}{% endif %}
+  <a href="/students/{{ st.id }}" class="flex min-h-[60px] items-center gap-3 px-4 py-2.5 active:bg-black/[.03]">
+    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#F0F0F2] text-[13px] font-semibold tabular-nums">{{ room.number if room else '–' }}</span>
+    <span class="min-w-0 flex-1">
+      <span class="block truncate text-[17px]">{{ st.name }}</span>
+      <span class="block truncate text-[13px] text-muted">{{ _("{amount} a month", amount=st.monthly_fee | pkr) }}</span>
+    </span>
+    {% if d %}<span class="text-end text-[15px] font-semibold tabular-nums text-[#D70015]">{{ d.balance | pkr }}</span>
+    {% else %}<span class="text-[15px] text-[#1D7A35]">{{ _("Paid") }}</span>{% endif %}
   </a>
   {% else %}
-  <div class="p-4">{{ ui.empty("No students match") }}</div>
+  <p class="px-4 py-4 text-[15px] text-muted">{{ _("No students match.") }}</p>
   {% endfor %}
 </div>

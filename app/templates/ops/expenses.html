@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
-{% block title %}Expenses · {{ app_name }}{% endblock %}
+{% import "_ui.html" as ui with context %}
+{% block title %}{{ _("Expenses") }} · {{ app_name }}{% endblock %}
 {% block back %}{% with href="/more" %}{% include "_back.html" %}{% endwith %}{% endblock %}
-{% block heading %}Expenses · {{ month | month }}{% endblock %}
-{% block subheading %}<div class="truncate text-xs text-brand-200">{% if selected %}{{ hostels[selected].name }}{% else %}All hostels{% endif %}</div>{% endblock %}
+{% block heading %}{{ _("Expenses") }} · {{ month | month }}{% endblock %}
+{% block subheading %}<div class="truncate text-xs text-brand-200">{% if selected %}{{ hostels[selected].name }}{% else %}{{ _("All hostels") }}{% endif %}</div>{% endblock %}
 
 {% block content %}
 {{ ui.hostel_chips(chip_hostels, selected, "/expenses", "&month=" ~ month) }}
@@ -13,14 +13,14 @@
 
 <div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
   <div class="flex items-end justify-between">
-    <div><div class="text-xs font-medium text-slate-500">Spent (approved)</div><div class="text-2xl font-extrabold tabular-nums">{{ total | pkr }}</div></div>
-    {% if pending %}<div class="text-right"><div class="text-xs text-slate-500">Waiting for owner</div><div class="font-bold tabular-nums text-amber-700">{{ pending | pkr }}</div></div>{% endif %}
+    <div><div class="text-xs font-medium text-slate-500">{{ _("Spent (approved)") }}</div><div class="text-2xl font-extrabold tabular-nums">{{ total | pkr }}</div></div>
+    {% if pending %}<div class="text-end"><div class="text-xs text-slate-500">{{ _("Waiting for owner") }}</div><div class="font-bold tabular-nums text-amber-700">{{ pending | pkr }}</div></div>{% endif %}
   </div>
   {% if by_cat %}
   <div class="mt-3 space-y-1.5">
     {% for c, amt in by_cat %}
     <a href="/expenses?month={{ month }}&cat={{ c if cat != c else '' }}" class="block rounded-lg px-1 py-0.5 {{ 'bg-brand-50' if cat == c }}">
-      <div class="flex justify-between text-xs"><span class="font-medium text-slate-600">{{ labels[c] }}</span><span class="font-semibold tabular-nums text-slate-800">{{ amt | pkr }}</span></div>
+      <div class="flex justify-between text-xs"><span class="font-medium text-slate-600">{{ labels[c] | tr }}</span><span class="font-semibold tabular-nums text-slate-800">{{ amt | pkr }}</span></div>
       <div class="mt-0.5 h-1.5 overflow-hidden rounded-full bg-slate-100"><div class="h-1.5 rounded-full bg-brand-600" style="width: {{ (100 * amt / total) | round(1) }}%"></div></div>
     </a>
     {% endfor %}
@@ -28,17 +28,17 @@
   {% endif %}
 </div>
 
-<a href="/expenses/new" class="mt-3 flex items-center justify-center gap-2 rounded-xl bg-brand-700 py-3 font-bold text-white active:bg-brand-800">{{ ui.icon("plus") }} Add expense</a>
+<a href="/expenses/new" class="mt-3 flex items-center justify-center gap-2 rounded-xl bg-brand-700 py-3 font-bold text-white active:bg-brand-800">{{ ui.icon("plus") }} {{ _("Add expense") }}</a>
 
-{% if cat %}<div class="mt-3 text-sm text-slate-500">Showing {{ labels[cat] }} only · <a class="font-semibold text-brand-700" href="/expenses?month={{ month }}">show all</a></div>{% endif %}
+{% if cat %}<div class="mt-3 text-sm text-slate-500">{{ _("Showing {what} only", what=_(labels[cat])) }} · <a class="font-semibold text-brand-700" href="/expenses?month={{ month }}">{{ _("show all") }}</a></div>{% endif %}
 <div class="mt-3 divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
   {% for e in rows %}
   <a href="/expenses/{{ e.id }}" class="flex items-center gap-3 px-4 py-3 active:bg-slate-50">
     <div class="min-w-0 flex-1">
       <div class="truncate font-semibold">{{ e.description }}</div>
-      <div class="truncate text-xs text-slate-500">{{ labels[e.category.value] }}{% if multi %} · {{ hostels[e.hostel_id].name | hshort }}{% endif %} · {{ e.created_at | dt('%d %b') }} · {{ users[e.created_by].name.split()[0] if e.created_by in users else '' }}{% if e.receipt_image %} · 📎{% endif %}</div>
+      <div class="truncate text-xs text-slate-500">{{ labels[e.category.value] | tr }}{% if multi %} · {{ hostels[e.hostel_id].name | hshort }}{% endif %} · {{ e.created_at | dt('%d %b') }} · {{ users[e.created_by].name.split()[0] if e.created_by in users else '' }}{% if e.receipt_image %} · 📎{% endif %}</div>
     </div>
-    <div class="shrink-0 text-right">
+    <div class="shrink-0 text-end">
       <div class="font-bold tabular-nums {{ 'text-slate-400 line-through' if e.approval_status.value == 'rejected' }}">{{ e.amount | pkr }}</div>
       {% if e.approval_status.value in ('pending', 'rejected') %}{{ ui.badge(e.approval_status.value) }}{% endif %}
     </div>

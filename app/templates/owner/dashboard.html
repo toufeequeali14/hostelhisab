@@ -1,231 +1,114 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
-{% block title %}Dashboard · {{ app_name }}{% endblock %}
-{% block main_cls %}px-0 pt-0{% endblock %}
+{% block title %}{{ _("Home") }} · {{ app_name }}{% endblock %}
+{% block main_cls %}p-0{% endblock %}
+{% block help_cls %}px-5 pb-4{% endblock %}
+{% block header %}{% endblock %}
 
-{% block header %}
-<header class="pt-safe relative overflow-hidden bg-gradient-to-br from-brand-800 via-brand-800 to-brand-950 text-white">
-  <div class="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-brand-500/20 blur-2xl"></div>
-  <div class="pointer-events-none absolute -bottom-24 -left-10 h-48 w-48 rounded-full bg-emerald-300/10 blur-2xl"></div>
-
-  <div class="relative flex items-center justify-between px-5 pt-4">
-    <div>
-      <div class="text-xs font-medium text-brand-200">{{ now.strftime("%A, %d %B") }}</div>
-      <div class="text-lg font-bold">Assalam-o-Alaikum, {{ user.name.split()[-1] }}</div>
-    </div>
-    <form method="post" action="/logout">
-      <button class="grid h-10 w-10 place-items-center rounded-xl bg-white/10 text-brand-100 active:bg-white/20" aria-label="Logout">{{ ui.icon("logout") }}</button>
-    </form>
-  </div>
-
-  {# Hero: today's money #}
-  <div class="relative px-5 pb-6 pt-6">
-    <div class="text-sm font-medium text-brand-200">Aaj ki collection · {{ hostels[0].name | hshort if selected else 'Today' }}</div>
-    <div class="mt-1 text-[44px] font-extrabold leading-none tracking-tight tabular-nums">{{ t.today_total | pkr }}</div>
-    <div class="mt-3 flex gap-2 text-sm">
-      <span class="rounded-full bg-white/10 px-3 py-1 font-medium ring-1 ring-white/15">Cash <b class="tabular-nums">{{ t.today_cash | pkr_short }}</b></span>
-      <span class="rounded-full bg-white/10 px-3 py-1 font-medium ring-1 ring-white/15">Online <b class="tabular-nums">{{ t.today_online | pkr_short }}</b></span>
-    </div>
-
-    <div class="mt-6 rounded-2xl bg-white/[.07] p-4 ring-1 ring-white/10">
-      <div class="flex items-baseline justify-between">
-        <span class="text-sm font-medium text-brand-100">{{ month | month }} collection</span>
-        <span class="text-sm font-bold tabular-nums">{{ t.month_pct }}%</span>
-      </div>
-      <div class="mt-1 text-2xl font-bold tabular-nums">{{ t.month_collection | pkr }}</div>
-      <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/15">
-        <div class="h-2 rounded-full bg-emerald-300" style="width: {{ [t.month_pct, 100] | min }}%"></div>
-      </div>
-      <div class="mt-2 text-xs text-brand-200">{{ t.month_invoice_paid | pkr }} of {{ t.month_expected | pkr }} this month's fees received</div>
-    </div>
-  </div>
-</header>
-{% endblock %}
-
+{# Owner home, in the order the owner thinks:
+   1 which hostel · 2 money today and this month · 3 who paid, who hasn't · 4 the three daily jobs
+   5 what needs him · 6 beds and repairs. Everything else lives in the menu (top right). #}
 {% block content %}
-<div class="px-4">
-  {% if chip_hostels | length > 1 %}<div class="pt-3 {{ 'pb-5' if complaints }}">{{ ui.hostel_chips(chip_hostels, selected, "/owner") }}</div>{% endif %}
+{% set qs = ('?h=' ~ selected) if selected else '' %}
+{% set amp = ('&h=' ~ selected) if selected else '' %}
+{% set current = (chip_hostels | selectattr('id', 'equalto', selected) | first) if selected else none %}
+<div class="relative px-5 pb-8">
+  <div aria-hidden="true" class="absolute inset-x-0 top-0 h-[290px] overflow-hidden">
+    <img src="/static/img/hostel.jpg" alt="" class="hero-photo" style="object-position: 46% 35%">
+    <div class="absolute inset-0" style="background: linear-gradient(to bottom, rgba(10,37,64,.72), rgba(10,37,64,.90))"></div>
+  </div>
 
-  {# Payment complaints: the anti-theft alarm #}
-  {% if complaints %}
-  <a href="/owner/complaints" class="-mt-3 relative z-10 block rounded-2xl bg-white p-4 shadow-card ring-2 ring-red-500/80">
-    <div class="flex items-center gap-3">
-      <span class="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-red-600 text-white">
-        <span class="absolute inset-0 animate-ping rounded-full bg-red-500 opacity-30"></span>{{ ui.icon("alert", "h-5 w-5 relative") }}</span>
-      <div class="min-w-0 flex-1">
-        <div class="font-bold text-red-700">{{ complaints | length }} student{{ 's' if complaints | length > 1 }} say{{ '' if complaints | length > 1 else 's' }} "Maine fee de di hai"</div>
-        <div class="text-xs text-slate-500">Paid, but no entry in the record. Only you can see this.</div>
+  <div class="pt-safe relative">
+    {# 1 · hostel picker and menu #}
+    <header class="flex h-[60px] items-center justify-between gap-2">
+      {% if chip_hostels | length > 1 %}
+      <details class="relative">
+        <summary class="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full bg-white/[.16] px-3.5 text-[15px] font-semibold text-white">
+          {{ current.name | hshort if current else _("All hostels") }}
+          <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </summary>
+        <div class="absolute start-0 top-12 z-20 w-56 overflow-hidden rounded-2xl bg-white shadow-lift">
+          <a href="/owner?h=all" {% if selected is none %}aria-current="true" {% endif %}class="flex h-12 items-center justify-between border-b border-[#F0F0F2] px-4 text-[16px]">{{ _("All hostels") }}{% if selected is none %}<span class="font-bold text-brand-600">✓</span>{% endif %}</a>
+          {% for h in chip_hostels %}
+          <a href="/owner?h={{ h.id }}" {% if selected == h.id %}aria-current="true" {% endif %}class="flex h-12 items-center justify-between {{ 'border-b border-[#F0F0F2]' if not loop.last }} px-4 text-[16px]">{{ h.name | hshort }}{% if selected == h.id %}<span class="font-bold text-brand-600">✓</span>{% endif %}</a>
+          {% endfor %}
+        </div>
+      </details>
+      {% else %}
+      <span class="text-[17px] font-semibold text-white">{{ chip_hostels[0].name if chip_hostels else app_name }}</span>
+      {% endif %}
+      <div class="flex items-center gap-2">
+        {{ ui.lang_switch() }}
+        {{ ui.menu_button() }}
       </div>
-      {{ ui.icon("chevron", "h-5 w-5 text-slate-400") }}
-    </div>
-    <div class="mt-3 divide-y divide-slate-100 border-t border-slate-100">
-      {% for c, st, h in complaints[:3] %}
-      <div class="flex items-center justify-between py-2 text-sm">
-        <div class="min-w-0"><span class="font-semibold">{{ st.name }}</span> <span class="text-slate-500">· {{ h.name }}</span></div>
-        <div class="shrink-0 text-right"><div class="font-bold tabular-nums">{{ c.amount_claimed | pkr }}</div><div class="text-[11px] text-slate-400">{{ c.created_at | ago }}</div></div>
+    </header>
+
+    {# 2 · money #}
+    <section aria-label="{{ _('Collection') }}" class="mt-4 text-white">
+      <p class="text-[15px] text-[#DCE6F2]">{{ _("Collected today") }}</p>
+      <p class="mt-1.5 text-[52px] font-bold leading-none tracking-[-1.8px] tabular-nums">{{ t.today_total | pkr }}</p>
+      {% if t.today_total %}<p class="mt-2 text-[13px] text-[#DCE6F2]">{{ _("Cash {cash} · Online {online}", cash=t.today_cash | pkr, online=t.today_online | pkr) }}</p>{% endif %}
+      <div class="mt-5 h-1.5 overflow-hidden rounded-full bg-white/20"><div class="bar h-full rounded-full bg-[#4DA3FF]" style="width: {{ [t.month_pct, 100] | min }}%"></div></div>
+      <p class="mt-2.5 text-[13px] text-[#DCE6F2]">{{ _("This month") }} <b class="font-semibold text-white tabular-nums">{{ t.month_invoice_paid | pkr }}</b> {{ _("of {amount}", amount=t.month_expected | pkr) }}</p>
+    </section>
+
+    {# 3 · students paid / remaining #}
+    <section aria-label="{{ _(term('Students')) }}" class="rise mt-7 rounded-[22px] bg-white p-[18px]" style="box-shadow: 0 12px 30px rgba(10,37,64,.12)">
+      <div class="grid grid-cols-2 gap-3">
+        <a href="/fees?status=paid{{ amp }}">
+          <p class="text-[13px] text-muted">{{ _("{who} paid", who=_(term('Students'))) }}</p>
+          <p class="mt-1 text-[32px] font-bold tracking-[-.8px] text-[#1D7A35] tabular-nums">{{ pc.paid }}</p>
+        </a>
+        <a href="/fees?status=unpaid{{ amp }}" class="border-s border-[#F0F0F2] ps-4">
+          <p class="text-[13px] text-muted">{{ _("Remaining") }}</p>
+          <p class="mt-1 text-[32px] font-bold tracking-[-.8px] text-[#B25000] tabular-nums">{{ pc.remaining }}</p>
+        </a>
       </div>
+      <div aria-hidden="true" class="mt-3.5 h-2 overflow-hidden rounded-full bg-[#F7D9BF]"><div class="bar h-full bg-[#1D7A35]" style="width: {{ pc.pct }}%"></div></div>
+      <p class="mt-2 text-[13px] text-muted">{{ _("{n} {who} in {where}", n=pc.total, who=_(term('students')), where=(current.name | hshort if current else _("all hostels"))) }}</p>
+    </section>
+
+    {# 4 · the three daily jobs #}
+    <nav aria-label="{{ _('Quick actions') }}" class="rise mt-3.5 grid grid-cols-3 gap-2.5" style="animation-delay: .06s">
+      {% for href, icon, bg, label in [
+           ("/students/new" ~ qs, "user-plus", "#0071E3", _("Add {who}", who=_(term('student')))),
+           ("/fees?status=unpaid" ~ amp, "cash", "#1D7A35", _("Record payment")),
+           ("/expenses/new", "receipt", "#C93400", _("Add expense"))] %}
+      <a href="{{ href }}" class="flex flex-col items-center gap-2 rounded-[18px] bg-white px-1.5 py-3.5 active:bg-black/[.03]">
+        <span aria-hidden="true" class="grid h-10 w-10 place-items-center rounded-full text-white" style="background: {{ bg }}">{{ ui.icon(icon, "h-5 w-5") }}</span>
+        <span class="text-center text-[13px] font-semibold leading-tight">{{ label }}</span>
+      </a>
       {% endfor %}
-    </div>
-  </a>
-  {% endif %}
+    </nav>
 
-  {# KPI tiles #}
-  <div class="{{ 'mt-4' if complaints else 'mt-4' }} grid grid-cols-2 gap-3">
-    {{ ui.stat("Overdue fees", t.dues | pkr_short, t.defaulters ~ " students past due date", "red", "/fees?status=unpaid", "wallet") }}
-    {{ ui.stat("Pending approvals", pending, "Edits, expenses, repairs", "amber", "/owner/approvals", "inbox") }}
-    {{ ui.stat("Empty beds", t.empty_beds, t.students ~ " of " ~ t.beds ~ " beds filled · " ~ t.occupancy_pct ~ "%", "sky", None, "bed") }}
-    {{ ui.stat("Deposits held", t.deposits | pkr_short, (t.deposit_due_students ~ " students not paid") if t.deposit_due_students else "All collected", "brand", "/deposits", "shield") }}
-  </div>
-
-  {# 14-day collection chart (single series, so no legend; hover/tap for detail) #}
-  {{ ui.section("Collection, last 14 days") }}
-  <div class="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5" id="daily-chart">
-    {% set total14 = daily | sum(attribute='total') %}
-    <div class="flex items-baseline justify-between">
-      <div>
-        <div class="text-2xl font-bold tabular-nums text-slate-900">{{ total14 | pkr }}</div>
-        <div class="text-xs text-slate-500">Avg {{ (total14 // 14) | pkr }} / day</div>
-      </div>
-      <div id="chart-tip" class="text-right text-xs text-slate-500" aria-live="polite">Tap a bar for details</div>
-    </div>
-    <div class="relative mt-4 h-36">
-      {# hairline gridlines at 50% and 100% of max #}
-      <div class="absolute inset-x-0 top-0 border-t border-slate-100"></div>
-      <div class="absolute inset-x-0 top-1/2 border-t border-slate-100"></div>
-      <div class="absolute right-0 top-0 -translate-y-full pb-0.5 text-[10px] text-slate-400 tabular-nums">{{ daily_max | pkr_short }}</div>
-      <div class="absolute inset-0 flex items-end gap-[2px] border-b border-slate-200">
-        {% for d in daily %}
-        {% set h = (100 * d.total / daily_max) | round(1) %}
-        <button type="button" class="chart-bar group flex h-full flex-1 items-end justify-center focus:outline-none"
-                data-date="{{ d.date.strftime('%a %d %b') }}" data-total="{{ d.total | pkr }}"
-                data-cash="{{ d.cash | pkr }}" data-online="{{ d.online | pkr }}"
-                aria-label="{{ d.date.strftime('%d %b') }}: {{ d.total | pkr }}">
-          <span class="block w-full max-w-[18px] rounded-t-[4px] transition-colors
-                       {{ 'bg-brand-600' if loop.last else 'bg-brand-500/70 group-hover:bg-brand-600 group-focus:bg-brand-600' }}"
-                style="height: {{ [h, 1.5 if d.total else 0] | max }}%"></span>
-        </button>
-        {% endfor %}
-      </div>
-    </div>
-    <div class="mt-1.5 flex justify-between text-[10px] font-medium text-slate-400">
-      <span>{{ daily[0].date.strftime('%d %b') }}</span><span>{{ daily[7].date.strftime('%d %b') }}</span><span class="text-brand-700">Today</span>
-    </div>
-    <details class="mt-3 text-xs text-slate-500">
-      <summary class="cursor-pointer select-none font-medium">Show as table</summary>
-      <table class="mt-2 w-full tabular-nums">
-        <thead><tr class="text-left text-slate-400"><th class="py-1 font-medium">Day</th><th class="text-right font-medium">Cash</th><th class="text-right font-medium">Online</th><th class="text-right font-medium">Total</th></tr></thead>
-        <tbody class="divide-y divide-slate-100">
-        {% for d in daily | reverse %}<tr><td class="py-1">{{ d.date.strftime('%a %d %b') }}</td><td class="text-right">{{ d.cash | pkr_short }}</td><td class="text-right">{{ d.online | pkr_short }}</td><td class="text-right font-semibold text-slate-700">{{ d.total | pkr_short }}</td></tr>{% endfor %}
-        </tbody>
-      </table>
-    </details>
-  </div>
-
-  {# Per-hostel cards #}
-  {{ ui.section("Your hostels") }}
-  <div class="space-y-3">
-    {% for h in hostels %}
-    {% set f = figs[h.id] %}
-    <a href="/hostels/{{ h.id }}" class="block rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5 transition active:scale-[.99]">
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
-          <div class="truncate text-base font-bold text-slate-900">{{ h.name }}</div>
-          <div class="truncate text-xs text-slate-500">{{ h.address }}</div>
-        </div>
-        <div class="shrink-0 text-right">
-          <div class="text-[11px] font-medium text-slate-400">Today</div>
-          <div class="text-base font-bold tabular-nums text-brand-700">{{ f.today_total | pkr_short }}</div>
-        </div>
-      </div>
-
-      <div class="mt-3">
-        <div class="mb-1 flex justify-between text-xs"><span class="text-slate-500">{{ month | month }} fees</span>
-          <span class="font-semibold tabular-nums text-slate-700">{{ f.month_invoice_paid | pkr_short }} / {{ f.month_expected | pkr_short }} · {{ f.month_pct }}%</span></div>
-        {{ ui.progress(f.month_pct) }}
-      </div>
-
-      <div class="mt-3 grid grid-cols-3 gap-2 text-center">
-        <div class="rounded-xl bg-slate-50 py-2">
-          <div class="text-[11px] text-slate-500">Overdue</div>
-          <div class="text-sm font-bold tabular-nums {{ 'text-red-600' if f.dues else 'text-slate-900' }}">{{ f.dues | pkr_short }}</div>
-          <div class="text-[10px] text-slate-400">{{ f.defaulters }} students</div>
-        </div>
-        <div class="rounded-xl bg-slate-50 py-2">
-          <div class="text-[11px] text-slate-500">Occupancy</div>
-          <div class="text-sm font-bold tabular-nums text-slate-900">{{ f.occupancy_pct }}%</div>
-          <div class="text-[10px] text-slate-400">{{ f.empty_beds }} beds free</div>
-        </div>
-        <div class="rounded-xl bg-slate-50 py-2">
-          <div class="text-[11px] text-slate-500">Repairs</div>
-          <div class="text-sm font-bold tabular-nums text-slate-900">{{ f.repair_cost | pkr_short }}</div>
-          <div class="text-[10px] text-slate-400">this month</div>
-        </div>
-      </div>
+    {# 5 · what needs him (details on the next screen) #}
+    <a href="/owner/attention{{ qs }}" class="rise mt-3.5 flex min-h-[58px] items-center gap-3 rounded-[18px] bg-white px-4 active:bg-black/[.03]" style="animation-delay: .12s">
+      {% if attention %}
+      <span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-[#D70015]" style="box-shadow: 0 0 0 4px #FDE2E4"></span>
+      <span class="flex-1 text-[17px] font-semibold">{{ _("1 thing needs attention") if attention == 1 else _("{n} things need attention", n=attention) }}</span>
+      {% else %}
+      <span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-[#1D7A35]" style="box-shadow: 0 0 0 4px #DDF3E2"></span>
+      <span class="flex-1 text-[17px] font-semibold">{{ _("All clear") }}</span>
+      {% endif %}
+      <svg class="flip" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="#C7C7CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
-    {% endfor %}
-  </div>
 
-  {# Comparison table: one measure per column, bars in a single hue #}
-  {% if hostels | length > 1 %}
-  {{ ui.section("Compare hostels · " ~ (month | month)) }}
-  <div class="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
-    <table class="w-full text-sm">
-      <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-        <tr><th class="px-3 py-2 text-left">Hostel</th><th class="px-2 py-2 text-left">Collected</th><th class="px-2 py-2 text-right">Overdue</th><th class="px-3 py-2 text-right">Beds</th></tr>
-      </thead>
-      <tbody class="divide-y divide-slate-100">
-        {% set best = figs.values() | map(attribute='month_pct') | max %}
-        {% for h in hostels %}{% set f = figs[h.id] %}
-        <tr>
-          <td class="px-3 py-3 font-semibold text-slate-800">{{ h.name | hshort }}</td>
-          <td class="w-2/5 px-2 py-3">
-            <div class="flex items-center gap-2">
-              <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><div class="h-2 rounded-r-[4px] bg-brand-600" style="width: {{ f.month_pct }}%"></div></div>
-              <span class="w-9 text-right text-xs font-bold tabular-nums {{ 'text-brand-700' if f.month_pct == best else 'text-slate-600' }}">{{ f.month_pct }}%</span>
-            </div>
-          </td>
-          <td class="px-2 py-3 text-right font-semibold tabular-nums {{ 'text-red-600' if f.dues else '' }}">{{ f.dues | pkr_short }}</td>
-          <td class="px-3 py-3 text-right tabular-nums text-slate-600">{{ f.students }}/{{ f.beds }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% endif %}
-
-  {# Latest payments feed #}
-  {{ ui.section("Latest payments") }}
-  <div class="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
-    {% for p, st, h, rcv in recent %}
-    <a href="/payments/{{ p.id }}/receipt" class="flex items-center gap-3 px-4 py-3 active:bg-slate-50">
-      <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">{{ st.name[:1] }}</span>
-      <div class="min-w-0 flex-1">
-        <div class="truncate text-sm font-semibold text-slate-900">{{ st.name }}</div>
-        <div class="truncate text-xs text-slate-500">{{ h.name | hshort }} · by {{ rcv.name.split()[0] }} · {{ p.created_at | ago }}</div>
-      </div>
-      <div class="text-right">
-        <div class="text-sm font-bold tabular-nums">{{ p.amount | pkr }}</div>
-        {{ ui.method_chip(p.method) }}
-      </div>
-    </a>
-    {% else %}
-    <div class="p-4">{{ ui.empty("No payments yet") }}</div>
-    {% endfor %}
+    {# 6 · beds and repairs #}
+    <div class="rise mt-3.5 grid grid-cols-2 gap-2.5" style="animation-delay: .18s">
+      <a href="/students{{ qs }}" class="rounded-[18px] bg-white px-4 py-3.5">
+        <p class="text-[13px] text-muted">{{ _("Empty beds") }}</p>
+        <p class="mt-1 text-[26px] font-bold tabular-nums">{{ t.empty_beds }}</p>
+      </a>
+      <a href="/repairs{{ qs }}" class="rounded-[18px] bg-white px-4 py-3.5">
+        <p class="text-[13px] text-muted">{{ _("Open repairs") }}</p>
+        <p class="mt-1 text-[26px] font-bold tabular-nums">{{ open_repairs }}</p>
+      </a>
+    </div>
   </div>
 </div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-  // Tap/hover a bar -> show its day, total and cash/online split above the chart.
-  (() => {
-    const tip = document.getElementById('chart-tip');
-    const show = (b) => { tip.innerHTML = `<span class="font-semibold text-slate-800">${b.dataset.date}: ${b.dataset.total}</span><br>Cash ${b.dataset.cash} · Online ${b.dataset.online}`; };
-    document.querySelectorAll('.chart-bar').forEach((b) => {
-      b.addEventListener('pointerenter', () => show(b));
-      b.addEventListener('focus', () => show(b));
-      b.addEventListener('click', () => show(b));
-    });
-  })();
-</script>
+<style>
+  .bar { transform-origin: left; animation: grow .9s .15s ease both; }
+  [dir=rtl] .bar { transform-origin: right; }
+  @keyframes grow { from { transform: scaleX(0); } }
+  @media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
+</style>
 {% endblock %}

@@ -1,0 +1,12 @@
+{% if q %}
+<div class="max-w-[85%] self-start rounded-[18px] rounded-es-md bg-white px-4 py-3">
+  <p class="whitespace-pre-line text-[17px] leading-snug">{{ a.text }}</p>
+  {% if a.sources %}
+  <div class="mt-2.5 flex flex-col gap-1 border-t border-[#F0F0F2] pt-2">
+    {% for label, link in a.sources %}
+    <a href="{{ link }}" class="text-[13px] text-brand-700">{{ label }} ›</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}

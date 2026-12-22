@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Payment history") }} · {{ app_name }}{% endblock %}
+{% block back %}{% with href="/more" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}{{ _("Payment history") }}{% endblock %}
+{% block subheading %}<div class="text-muted">{{ month | month }} · {{ total | pkr }}</div>{% endblock %}
+
+{% block content %}
+{{ ui.hostel_chips(chip_hostels, selected, "/payments", "&month=" ~ month) }}
+<nav aria-label="{{ _('Month') }}" class="mb-3 flex items-center justify-between rounded-[14px] bg-white px-2">
+  <a href="/payments?month={{ prev }}" class="grid h-11 w-11 place-items-center text-brand-700" aria-label="{{ _('Previous month') }}"><svg class="flip" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M7 1L1 7l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  <span class="text-[17px] font-semibold">{{ month | month }}</span>
+  {% if next %}<a href="/payments?month={{ next }}" class="grid h-11 w-11 place-items-center text-brand-700" aria-label="{{ _('Next month') }}"><svg class="flip" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>{% else %}<span class="w-11"></span>{% endif %}
+</nav>
+<div class="divide-y divide-[#F0F0F2] overflow-hidden rounded-[18px] bg-white">
+  {% for p, st, by in rows %}
+  <a href="/payments/{{ p.id }}/receipt" class="flex min-h-[60px] items-center gap-3 px-4 py-2.5 active:bg-black/[.03]">
+    <span class="min-w-0 flex-1">
+      <span class="block truncate text-[17px]">{{ st.name }}</span>
+      <span class="block truncate text-[13px] text-muted">{{ p.created_at | dt('%d %b, %I:%M %p') }} · {{ _(p.method.value | capitalize) if p.method.value != 'jazzcash' else 'JazzCash' }}{% if p.kind.value == 'deposit' %} · {{ _("Deposit") }}{% endif %} · {{ _("by {name}", name=by.name) }}</span>
+    </span>
+    <span class="text-end"><span class="block text-[17px] font-semibold tabular-nums">{{ p.amount | pkr }}</span><span class="block text-[12px] text-muted">#{{ p.receipt_no }}</span></span>
+  </a>
+  {% else %}
+  <p class="px-4 py-4 text-[15px] text-muted">{{ _("No payments this month.") }}</p>
+  {% endfor %}
+</div>
+{% endblock %}

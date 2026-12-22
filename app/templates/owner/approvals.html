@@ -1,129 +1,83 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
-{% block title %}Approvals{% endblock %}
-{% block heading %}Approvals{% endblock %}
-{% block subheading %}<div class="truncate text-xs text-brand-200">Nothing changes until you approve</div>{% endblock %}
+{% import "_ui.html" as ui with context %}
+{% set total = (edits | length) + (expenses | length) + (tickets | length) + (online | length) %}
+{% block title %}{{ _("Approvals") }} · {{ app_name }}{% endblock %}
+{% block back %}{% with href="/owner" %}{% include "_back.html" %}{% endwith %}{% endblock %}
+{% block heading %}{{ _("Approvals") }}{% endblock %}
+{% block subheading %}<div class="text-muted">{{ _("{n} waiting", n=total) }}</div>{% endblock %}
 
-{% macro actions(kind, id) -%}
-<div class="mt-3 grid grid-cols-2 gap-2">
-  <button hx-post="/owner/approvals/{{ kind }}/{{ id }}" hx-vals='{"decision": "reject"}' hx-target="closest .card" hx-swap="outerHTML"
-          class="rounded-xl bg-slate-100 py-3 font-bold text-slate-700 active:bg-slate-200">Reject</button>
-  <button hx-post="/owner/approvals/{{ kind }}/{{ id }}" hx-vals='{"decision": "approve"}' hx-target="closest .card" hx-swap="outerHTML"
-          class="rounded-xl bg-brand-700 py-3 font-bold text-white active:bg-brand-800">Approve</button>
+{# One card per item: icon, what it is, amount, proof links, Decline / Approve #}
+{% macro card(kind, id, color, icon, title, sub, amount, decline="Decline", approve="Approve") -%}
+<div class="card rounded-[22px] bg-white p-4">
+  <div class="flex items-start gap-3">
+    <span aria-hidden="true" class="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white" style="background: {{ color }}">{{ ui.icon(icon, "h-5 w-5") }}</span>
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-[17px] font-semibold">{{ title }}</p>
+      <p class="truncate text-[15px] text-muted">{{ sub }}</p>
+    </div>
+    <p class="shrink-0 text-[17px] font-semibold tabular-nums">{{ amount }}</p>
+  </div>
+  {{ caller() }}
+  <div class="mt-3.5 grid grid-cols-2 gap-2.5">
+    <button hx-post="/owner/approvals/{{ kind }}/{{ id }}" hx-vals='{"decision": "reject"}' hx-target="closest .card" hx-swap="outerHTML"
+            class="h-12 rounded-full bg-[#F0F0F2] text-[17px] font-semibold text-ink active:bg-[#E5E5EA]">{{ _(decline) }}</button>
+    <button hx-post="/owner/approvals/{{ kind }}/{{ id }}" hx-vals='{"decision": "approve"}' hx-target="closest .card" hx-swap="outerHTML"
+            class="h-12 rounded-full bg-brand-600 text-[17px] font-semibold text-white active:bg-brand-700">{{ _(approve) }}</button>
+  </div>
 </div>
 {%- endmacro %}
 
+{% macro links(items) -%}
+{% if items %}<div class="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 ps-14 text-[15px]">
+  {% for label, href, warn in items %}{% if href %}<a href="{{ href }}" target="_blank" class="text-brand-700">{{ _(label) }}</a>{% else %}<span class="text-[#B25000]">{{ _("No " ~ label | lower ~ " photo") if warn else _(label) }}</span>{% endif %}{% endfor %}
+</div>{% endif %}
+{%- endmacro %}
+
 {% block content %}
-{% if not (edits or expenses or tickets or online) %}
-  <div class="mt-10 text-center">
-    <span class="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-emerald-600">{{ ui.icon("check", "h-8 w-8") }}</span>
-    <div class="mt-3 font-bold">All clear</div><div class="text-sm text-slate-500">Nothing waiting for your approval.</div>
-  </div>
+{% if not total %}
+<div class="mt-4 flex items-center gap-3 rounded-[18px] bg-white px-4 py-[18px] text-[17px]">
+  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1D7A35"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  All clear. Nothing is waiting for you.
+</div>
 {% endif %}
 
-{% if online %}
-{{ ui.section("Online payments to verify · " ~ (online | length)) }}
-<p class="-mt-1 mb-2 px-1 text-xs text-slate-500">Check your JazzCash / Easypaisa / bank app. Verify only if the money is really there.</p>
 <div class="space-y-3">
   {% for o in online %}{% set op = o.op %}
-  <div class="card rounded-2xl bg-white p-4 shadow-card ring-1 ring-sky-300">
-    <div class="flex items-start justify-between gap-2">
-      <div class="min-w-0">
-        <div class="font-bold"><a href="/students/{{ o.st.id }}" class="text-slate-900">{{ o.st.name }}</a></div>
-        <div class="truncate text-xs text-slate-500">{{ hostels[op.hostel_id].name | hshort }} · {{ o.inv.month | month }} · {{ op.created_at | dt('%d %b, %I:%M %p') }}</div>
-      </div>
-      <div class="shrink-0 whitespace-nowrap text-lg font-extrabold tabular-nums">{{ op.amount | pkr }}</div>
-    </div>
-    <div class="mt-3 space-y-1.5 rounded-xl bg-slate-50 p-3 text-sm">
-      <div class="flex justify-between gap-2"><span class="shrink-0 text-slate-500">Sent to</span><span class="text-right font-semibold">{{ {"jazzcash":"JazzCash","easypaisa":"Easypaisa","bank":"Bank"}[op.method.value] }} · <span class="font-mono">{{ op.account }}</span></span></div>
-      <div class="flex justify-between gap-2"><span class="text-slate-500">TXN ID</span><span class="font-mono font-semibold">{{ op.reference or '–' }}</span></div>
-      <div class="flex justify-between gap-2"><span class="text-slate-500">After verifying</span>
-        <span class="font-bold {{ 'text-emerald-700' if o.after <= 0 else 'text-amber-700' }}">{% if o.after <= 0 %}{{ o.inv.month | month }} PAID{% else %}Partial · {{ o.after | pkr }} still due{% endif %}</span></div>
-    </div>
-    <div class="mt-2 text-sm">{% if op.screenshot %}<a href="/files/online/{{ op.id }}" target="_blank" class="font-semibold text-brand-700">📎 View screenshot</a>{% else %}<span class="font-semibold text-amber-700">No screenshot, match the TXN ID</span>{% endif %}</div>
-    <div class="mt-3 grid grid-cols-2 gap-2">
-      <button hx-post="/owner/approvals/online/{{ op.id }}" hx-vals='{"decision": "reject"}' hx-target="closest .card" hx-swap="outerHTML"
-              class="rounded-xl bg-slate-100 py-3 font-bold text-slate-700 active:bg-slate-200">Not received</button>
-      <button hx-post="/owner/approvals/online/{{ op.id }}" hx-vals='{"decision": "approve"}' hx-target="closest .card" hx-swap="outerHTML"
-              class="rounded-xl bg-emerald-600 py-3 font-bold text-white active:bg-emerald-700">Paise aa gaye ✓</button>
-    </div>
-  </div>
+  {% call card("online", op.id, {"easypaisa": "#00A652", "jazzcash": "#C8102E", "bank": "#0A2540"}[op.method.value], "phone",
+               o.st.name, _({"jazzcash": "JazzCash payment", "easypaisa": "Easypaisa payment", "bank": "Bank payment"}[op.method.value]) ~ " · " ~ (hostels[op.hostel_id].name | hshort),
+               op.amount | pkr, "Not received", "Received") %}
+    <p class="mt-2 ps-14 text-[13px] text-muted">{{ _("To {account}", account=op.account) }}{% if op.reference %} · TXN {{ op.reference }}{% endif %} · {{ _("Pays {month} in full", month=o.inv.month | month) if o.after <= 0 else _("{amount} still due after", amount=o.after | pkr) }}</p>
+    {{ links([("Screenshot", "/files/online/" ~ op.id, False)] if op.screenshot else [("No screenshot: match the TXN ID", None, False)]) }}
+  {% endcall %}
   {% endfor %}
-</div>
-{% endif %}
 
-{% if edits %}
-{{ ui.section("Edit requests · " ~ (edits | length)) }}
-<div class="space-y-3">
   {% for e in edits %}{% set er = e.er %}{% set t = e.target %}
-  <div class="card rounded-2xl bg-white p-4 shadow-card ring-1 ring-amber-300">
-    <div class="flex items-start justify-between gap-2">
-      <div class="min-w-0">
-        <div class="font-bold">{{ 'Void' if er.proposed_changes.get('_delete') else 'Change' }} {{ er.entity_type }} {% if er.entity_type == 'payment' %}{{ t.receipt_no }}{% else %}<a class="text-brand-700" href="/expenses/{{ t.id }}">"{{ t.description }}"</a>{% endif %}</div>
-        <div class="truncate text-xs text-slate-500">{{ e.st.name if e.st else '' }} · {{ hostels[er.hostel_id].name }} · by {{ users[er.requested_by].name }} · {{ er.created_at | ago }}</div>
-      </div>
-      {{ ui.badge("pending") }}
-    </div>
-    <div class="mt-3 space-y-1.5 rounded-xl bg-slate-50 p-3 text-sm">
-      {% if er.proposed_changes.get('_delete') %}
-        <div class="flex justify-between"><span class="text-slate-500">Amount</span><span class="font-bold tabular-nums text-red-600 line-through">{{ t.amount | pkr }}</span></div>
-      {% else %}
-      {% for k, v in er.proposed_changes.items() %}
-        <div class="flex items-center justify-between gap-2">
-          <span class="capitalize text-slate-500">{{ k }}</span>
-          <span class="tabular-nums"><span class="text-slate-400 line-through">{{ (t[k] | pkr) if k == 'amount' else (t[k].value if t[k].value is defined else t[k]) or '–' }}</span>
-            → <b class="{{ 'text-red-600' if k == 'amount' and v < t.amount else 'text-slate-900' }}">{{ (v | pkr) if k == 'amount' else v }}</b></span>
-        </div>
-      {% endfor %}
-      {% endif %}
-      <div class="border-t border-slate-200 pt-1.5 text-slate-600">Reason: "{{ er.reason }}"</div>
-    </div>
-    {% if 'amount' in er.proposed_changes and er.proposed_changes.amount < t.amount %}
-    <div class="mt-2 flex items-center gap-1.5 text-xs font-semibold text-red-700">{{ ui.icon("alert", "h-4 w-4") }} {{ 'Lowers the expense' if er.entity_type == 'expense' else 'Reduces recorded cash' }} by {{ (t.amount - er.proposed_changes.amount) | pkr }}. Check with the student.</div>
-    {% endif %}
-    {{ actions("edit", er.id) }}
-  </div>
+  {% set is_pay = er.entity_type == 'payment' %}
+  {% set new_amt = er.proposed_changes.get('amount') %}
+  {% call card("edit", er.id, "#0071E3", "edit",
+               (_("Receipt {no}", no=t.receipt_no) if is_pay else t.description),
+               (_("Void") if er.proposed_changes.get('_delete') else _("Change from {amount}", amount=t.amount | pkr) if new_amt is not none else _("Change")) ~ " · " ~ users[er.requested_by].name,
+               (t.amount | pkr) if er.proposed_changes.get('_delete') or new_amt is none else (new_amt | pkr)) %}
+    <p class="mt-2 ps-14 text-[13px] text-muted">{% if e.st %}{{ e.st.name }} · {% endif %}"{{ er.reason }}"</p>
+    {% if new_amt is not none and new_amt < t.amount %}<p class="mt-1 ps-14 text-[13px] font-semibold text-[#C4211B]">{{ _("{amount} less cash recorded. Check with the student.", amount=(t.amount - new_amt) | pkr) if is_pay else _("{amount} less. Check with the student.", amount=(t.amount - new_amt) | pkr) }}</p>{% endif %}
+  {% endcall %}
   {% endfor %}
-</div>
-{% endif %}
 
-{% if expenses %}
-{{ ui.section("Expenses over " ~ (limit | pkr) ~ " · " ~ (expenses | length)) }}
-<div class="space-y-3">
   {% for x in expenses %}
-  <div class="card rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
-    <div class="flex items-start justify-between gap-2">
-      <div class="min-w-0"><div class="font-bold">{{ x.description }}</div>
-        <div class="truncate text-xs text-slate-500">{{ x.category.value | capitalize }} · {{ hostels[x.hostel_id].name }} · by {{ users[x.created_by].name }} · {{ x.created_at | ago }}</div></div>
-      <div class="shrink-0 whitespace-nowrap text-lg font-extrabold tabular-nums">{{ x.amount | pkr }}</div>
-    </div>
-    <div class="mt-2 text-sm">{% if x.receipt_image %}<a href="/files/expense/{{ x.id }}" target="_blank" class="font-semibold text-brand-700">📎 View receipt</a>{% else %}<span class="font-semibold text-amber-700">⚠ No receipt photo</span>{% endif %} · <a href="/expenses/{{ x.id }}" class="text-slate-500">details</a></div>
-    {{ actions("expense", x.id) }}
-  </div>
+  {% call card("expense", x.id, "#C4211B", "receipt", x.description, _("Over limit") ~ " · " ~ (hostels[x.hostel_id].name | hshort), x.amount | pkr) %}
+    {{ links([("Receipt", "/files/expense/" ~ x.id, False)] if x.receipt_image else [("No receipt photo", None, False)]) }}
+  {% endcall %}
   {% endfor %}
-</div>
-{% endif %}
 
-{% if tickets %}
-{{ ui.section("Repairs over " ~ (limit | pkr) ~ " · " ~ (tickets | length)) }}
-<div class="space-y-3">
   {% for tk in tickets %}
-  <div class="card rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5">
-    <div class="flex items-start justify-between gap-2">
-      <div class="min-w-0"><div class="font-bold">{{ tk.description }}</div>
-        <div class="truncate text-xs text-slate-500">{{ hostels[tk.hostel_id].name }}{% if tk.room_id %} · Room {{ rooms[tk.room_id].number }}{% endif %}{% if tk.worker_id %} · {{ workers[tk.worker_id].name }}{% endif %}</div></div>
-      <div class="shrink-0 whitespace-nowrap text-lg font-extrabold tabular-nums">{{ (tk.parts_cost + tk.labour_cost) | pkr }}</div>
-    </div>
-    <div class="mt-2 flex gap-4 text-xs text-slate-500"><span>Parts {{ tk.parts_cost | pkr }}</span><span>Labour {{ tk.labour_cost | pkr }}</span>{% if tk.work_done %}<span>· {{ tk.work_done }}</span>{% endif %}</div>
-    <div class="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
-      {% for kind, label, key in [("before", "Before", tk.before_photo), ("after", "After", tk.after_photo), ("bill", "Bill", tk.bill_image)] %}
-        {% if key %}<a href="/files/ticket/{{ tk.id }}/{{ kind }}" target="_blank" class="rounded-lg bg-brand-50 px-2.5 py-1.5 text-brand-700">📷 {{ label }}</a>{% else %}<span class="rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-700">No {{ label | lower }} photo</span>{% endif %}
-      {% endfor %}
-      <a href="/repairs/{{ tk.id }}" class="rounded-lg bg-slate-100 px-2.5 py-1.5 text-slate-600">Details</a>
-    </div>
-    {{ actions("ticket", tk.id) }}
-  </div>
+  {% call card("ticket", tk.id, "#5E5CE6", "wrench", tk.description,
+               _("Repair") ~ " · " ~ (hostels[tk.hostel_id].name | hshort) ~ ((" · " ~ _("Room {n}", n=rooms[tk.room_id].number)) if tk.room_id else ""),
+               (tk.parts_cost + tk.labour_cost) | pkr) %}
+    {{ links([("Before", ("/files/ticket/" ~ tk.id ~ "/before") if tk.before_photo else None, True),
+              ("After", ("/files/ticket/" ~ tk.id ~ "/after") if tk.after_photo else None, True),
+              ("Bill", ("/files/ticket/" ~ tk.id ~ "/bill") if tk.bill_image else None, True),
+              ("Details", "/repairs/" ~ tk.id, False)]) }}
+  {% endcall %}
   {% endfor %}
 </div>
-{% endif %}
 {% endblock %}

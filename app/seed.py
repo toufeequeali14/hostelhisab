@@ -28,11 +28,13 @@ from app.db import engine
 from app.models import (
     ApprovalStatus,
     AuditLog,
+    CashHandover,
     ComplaintStatus,
     EditRequest,
     Expense,
     ExpenseCategory,
     FeeInvoice,
+    HandoverStatus,
     Hostel,
     InvoiceStatus,
     MaintenanceTicket,
@@ -54,6 +56,7 @@ from app.models import (
     User,
     Worker,
     WorkerTrade,
+    WorkLog,
 )
 from app.services import audit
 from app.services.fees import DEFAULT_SECURITY_DEPOSIT, FEE_DUE_DAY, current_month, shift_month, today_pkt
@@ -470,10 +473,10 @@ def seed(session: Session) -> list[tuple[str, str, str]]:  # noqa: C901 (demo da
     # ---------- Payment complaints (owner only) ----------
     for key, days_ago, method, msg in [
         ("complaint", 0, PaymentMethod.cash,
-         "Maine {m} ki fee {a} cash manager sahab ko di thi, unhon ne kaha receipt baad me dunga. "
-         "App me abhi bhi unpaid dikh raha hai."),
+         "I paid my {m} fee of {a} in cash to the manager. He said he would give the receipt later. "
+         "The app still shows it as unpaid."),
         ("complaint2", 2, PaymentMethod.jazzcash,
-         "Maine {m} ki fee JazzCash se bheji thi, screenshot mere paas hai. Phir bhi unpaid show ho raha hai."),
+         "I sent my {m} fee by JazzCash and I have the screenshot. It still shows as unpaid."),
     ]:
         st = demo_students.get(key)
         if not st:
@@ -516,6 +519,113 @@ def seed(session: Session) -> list[tuple[str, str, str]]:  # noqa: C901 (demo da
                              entity_type="onlinepayment", entity_id=op.id,
                              after={"amount": op.amount, "method": method.value}, created_at=op.created_at))
 
+    # ---------- Cash handover, last 6 days: most received in full, one SHORT, one NOT handed over, newest to count ----
+    session.flush()
+    from app.services.cash import expected_by_hostel
+
+    days_with_cash = []  # newest first
+    for back in range(1, 7):
+        day = today - timedelta(days=back)
+        for hostel, manager in zip(hostels, managers, strict=True):
+            exp = expected_by_hostel(session, [hostel.id], day)[hostel.id]
+            if exp:
+                days_with_cash.append((day, hostel, manager, exp))
+    last_hostel_days = [d for d in days_with_cash if d[1] is hostels[-1]]
+    missing = last_hostel_days[-1] if len(days_with_cash) > 2 and last_hostel_days else None
+    short = next((d for d in days_with_cash[1:] if d is not missing), None)
+    for n, item in enumerate(days_with_cash):
+        if item is missing:
+            continue  # the manager "forgot": shows red on the owner's screen
+        day, hostel, manager, exp = item
+        gap = 3000 if item is short and exp > 3000 else 0
+        pending = n == 0
+        created = datetime.combine(day, time(21, 30), tzinfo=PKT).astimezone(UTC)
+        h = CashHandover(organization_id=org.id, hostel_id=hostel.id, day=day, expected=exp,
+                         handed_over=exp - gap, submitted_by=manager.id, created_at=created,
+                         note="Will give the rest tomorrow" if gap else "",
+                         status=HandoverStatus.pending if pending else HandoverStatus.received,
+                         received_amount=None if pending else exp - gap,
+                         received_by=None if pending else owner.id,
+                         received_at=None if pending else created + timedelta(hours=1))
+        session.add(h)
+        session.flush()
+        _audit(session, manager, "create", h, created)
+
+    # ---------- Team: a technician (linked to a worker) and a sweeper per hostel, an office assistant ----------
+    session.flush()
+    tech_hostel = hostels[min(1, len(hostels) - 1)]
+    akram = workers[1]
+    tech = _user(org, Role.technician, akram.name.replace(" Electrician", ""), akram.phone, tech_hostel.id)
+    session.add(tech)
+    session.flush()
+    akram.user_id = tech.id
+    session.add(akram)
+    logins.append((f"Technician - {tech_hostel.name}", tech.name, akram.phone))
+    created = _at(today, 8, 10)
+    job = MaintenanceTicket(organization_id=org.id, hostel_id=tech_hostel.id, room_id=room_of(tech_hostel, 14),
+                            reported_by_user_id=managers[hostels.index(tech_hostel)].id,
+                            category=WorkerTrade.electrician, description="Tube light and socket not working",
+                            status=TicketStatus.assigned, worker_id=akram.id, created_at=created)
+    session.add(job)
+    session.flush()
+    _audit(session, managers[hostels.index(tech_hostel)], "create", job, created)
+
+    sweeper_names = ["Shabbir Masih", "Nadeem Masih", "Javed Iqbal", "Pervaiz Masih"]
+    sweepers = []
+    for hi, hostel in enumerate(hostels):
+        sp = _phone("0312", 2000 + hi + 1)
+        sw = _user(org, Role.staff, sweeper_names[hi % len(sweeper_names)], sp, hostel.id)
+        session.add(sw)
+        session.flush()
+        sweepers.append(sw)
+        if hi == 0:
+            logins.append((f"Staff - {hostel.name}", sw.name, sp))
+    ap = _phone("0312", 2101)
+    assistant = _user(org, Role.staff, f"{rng.choice(FIRST_NAMES)} {rng.choice(LAST_NAMES)}", ap, hostels[0].id)
+    assistant.permissions = ["fees", "students", "mess"]
+    session.add(assistant)
+    session.flush()
+
+    # Work photos: copies of the demo pictures, so the report shows real thumbnails.
+    from shutil import copyfile
+
+    from app.services.storage import storage
+
+    photo_keys = []
+    for name in ("room.jpg", "room2.jpg", "hostel.jpg"):
+        key = f"work/seed-{name}"
+        dest = storage.path(key)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        copyfile(BASE_DIR / "app" / "static" / "img" / name, dest)
+        photo_keys.append(key)
+    jobs = [("Washrooms", "Cleaned all washrooms on the 1st and 2nd floor"),
+            ("Corridors", "Swept and mopped corridors and stairs"),
+            ("Kitchen", "Washed kitchen floor and cleaned the stove"),
+            ("Rooms", "Cleaned empty rooms and changed bedsheets"),
+            ("Outside", "Picked up rubbish around the gate and parking"),
+            ("Water tank", "Cleaned the roof water tank")]
+    for back in range(0, 7):
+        day = today - timedelta(days=back)
+        for hi, sw in enumerate(sweepers):
+            if back == 0 and hi == len(sweepers) - 1:
+                continue  # one sweeper hasn't sent anything today: shows as "Sent nothing"
+            for k in range(2 if back else 1 + (hi == 0)):
+                area, desc = jobs[(back * 2 + k + hi) % len(jobs)]
+                when = _at(day, 8 + k * 4, 11 + k * 4)
+                w = WorkLog(organization_id=org.id, hostel_id=sw.hostel_id, user_id=sw.id, area=area,
+                            description=desc, created_at=when,
+                            photos=photo_keys[: 1 + (back + k + hi) % 2] if (back + k) % 3 != 2 else [])
+                session.add(w)
+                session.flush()
+                _audit(session, sw, "create", w, when)
+    w = WorkLog(organization_id=org.id, hostel_id=tech.hostel_id, user_id=tech.id, area="Outside",
+                description="Fixed the gate light and changed 3 corridor bulbs", photos=photo_keys[:1],
+                created_at=_at(today - timedelta(days=1), 15, 17))
+    session.add(w)
+    session.flush()
+    _audit(session, tech, "create", w, w.created_at)
+    org.settings = {**org.settings, "report_time": "20:00"}
+
     # ---------- Notices + org-wide rules ----------
     session.add_all([
         Rule(organization_id=org.id, order=0, title="Fee due date",
@@ -524,16 +634,16 @@ def seed(session: Session) -> list[tuple[str, str, str]]:  # noqa: C901 (demo da
              body="Guests are not allowed to stay overnight without the manager's permission."),
         Rule(organization_id=org.id, order=3, title="Security deposit",
              body="Refunded at check-out after clearing all dues and room inspection."),
-        Notice(organization_id=org.id, title="Ab har payment ki receipt WhatsApp par",
-               body="Agar aap ne fee di hai aur app me 'unpaid' dikh raha hai, to 'Maine fee de di hai' "
-                    "button dabayen. Yeh seedha owner ko jayega.",
+        Notice(organization_id=org.id, title="Every payment now gets a WhatsApp receipt",
+               body="If you paid your fee and the app still shows it as unpaid, tap \"I already paid\". "
+                    "It goes straight to the owner.",
                created_at=_at(today - timedelta(days=3))),
         Notice(organization_id=org.id, hostel_id=hostels[0].id, title="Water tank cleaning on Sunday",
-               body="Sunday 10am-2pm water supply band rahegi. Pehle se pani store kar lein.",
+               body="There will be no water on Sunday from 10 am to 2 pm. Please store some water before then.",
                created_at=_at(today - timedelta(days=1))),
     ])
     # Shown as tap-to-login buttons on the login page while DEMO_LOGINS is on (demo deployments only).
-    order = {"Owner": 0, "Manager": 1, "Student": 2}
+    order = {"Owner": 0, "Manager": 1, "Technician": 2, "Staff": 3, "Student": 4}
     org.settings = {**org.settings, "demo_logins": [
         {"role": role, "name": name, "password": DEMO_PASSWORD,
          "phone": (lambda d: f"0{d[2:5]}-{d[5:]}")(normalize_pk_phone(phone))}
@@ -556,7 +666,7 @@ def main() -> None:
         logins = seed(session)
 
     print(f"\nSeed complete. Demo logins (password for all: {DEMO_PASSWORD})\n")
-    order = {"Owner": 0, "Manager": 1, "Student": 2}
+    order = {"Owner": 0, "Manager": 1, "Technician": 2, "Staff": 3, "Student": 4}
     for role, name, phone in sorted(logins, key=lambda r: order[r[0].split()[0]]):
         print(f"  {role:<28} {name:<42} {phone}")
     print()

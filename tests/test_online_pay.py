@@ -34,15 +34,18 @@ def test_partial_online_payment_verified_by_owner(client, session):
     login(client, su)
     home = client.get("/student").text
     assert "Pay now" in home
-    page = client.get("/student/pay").text
-    assert "0300-1234567" in page and "0345-7654321" in page  # owner's accounts shown
-    assert "full" not in page.lower().split("<form")[1].split("amount-hint")[0]  # no full/partial picker
+    page = client.get("/student/pay").text  # 1. choose how to pay
+    assert "/student/pay/jazzcash" in page and "/student/pay/easypaisa" in page and "/student/pay/cash" in page
+    page = client.get("/student/pay/jazzcash").text  # 2. owner's account, then "I have paid"
+    assert "0300-1234567" in page and "I have paid" in page
+    assert "partial" not in page.lower().split("<form")[1].split("</form>")[0]  # no full/partial picker
 
     partial = inv.amount_due - 2000
     r = client.post("/student/pay", data={"invoice_id": inv.id, "amount": partial, "method": "easypaisa",
                                           "reference": "88112233"}, follow_redirects=False)
     assert r.status_code == 303
-    assert "PARTIAL" in client.get(r.headers["location"]).text
+    sent = client.get(r.headers["location"]).text  # 3. one last step: WhatsApp to the owner
+    assert "One last step" in sent and "https://wa.me/" in sent and "Waiting for owner" in sent
     session.rollback()
     op = session.exec(select(OnlinePayment).where(OnlinePayment.invoice_id == inv.id)).one()
     assert op.status == OnlinePaymentStatus.pending and op.account == "0345-7654321"
@@ -102,4 +105,4 @@ def test_full_online_payment_marks_paid_and_reject_changes_nothing(client, sessi
 def test_seeded_online_payments_in_owner_inbox(client, session):
     login(client, first_user(session, Role.owner))
     page = client.get("/owner/approvals").text
-    assert "Online payments to verify" in page and "Paise aa gaye" in page
+    assert "Not received" in page and " payment · " in page
